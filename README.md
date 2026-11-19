@@ -40,6 +40,8 @@ NixOS host directories normally contain `default.nix`, a machine-generated
 Disko layout instead of a generated hardware file. Darwin hosts contain their
 nix-darwin modules, while `echo` is a standalone Home Manager module.
 
+Radio stream bookmarks and Alpha playback instructions: [docs/radio.md](docs/radio.md).
+
 ## Hosts
 
 | Host | Role | Main configuration |

@@ -1,0 +1,19 @@
+#EXTM3U
+#EXTINF:-1,KCRW
+https://streams.kcrw.com/kcrw_mp3
+#EXTINF:-1,KCRW Eclectic 24
+https://streams.kcrw.com/e24_mp3
+#EXTINF:-1,90.5 The Night (WBJB)
+https://ice.wbjb.net/905-MP3-High
+#EXTINF:-1,The Current
+https://current.stream.publicradio.org/current.mp3
+#EXTINF:-1,Purple Current
+https://purplecurrent.stream.publicradio.org/purplecurrent.mp3
+#EXTINF:-1,KEXP
+https://kexp-mp3-128.streamguys1.com/kexp128.mp3
+#EXTINF:-1,XPN2 (WXPN HD2)
+https://wxpn.xpn.org/xpn2mp3hi
+#EXTINF:-1,WFUV
+https://onair.wfuv.org/onair-hi
+#EXTINF:-1,Vocalo
+https://stream.wbez.org/vocalo128
