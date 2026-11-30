@@ -5,6 +5,11 @@
     (modulesPath + "/profiles/qemu-guest.nix")
     inputs.disko.nixosModules.disko
     ./disk-config.nix
+    ./agent0.nix
+    ./agent0-stage.nix
+    ../../pkgs/og-agent0/module.nix
+    ./og-delegation.nix
+    ./og-cr.nix
     ../../modules/nixos/users/budchris.nix
     ../../modules/nixos/tailscale.nix
   ];

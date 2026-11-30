@@ -1,0 +1,83 @@
+{
+  "status": "PROPOSED_RECORDS_NOT_AUTHORIZATION_OR_PRODUCTION_ACCEPTANCE",
+  "observedAt": "2026-11-22T23:33:02.393490+00:00",
+  "agent0Revision": "0e1b59013d506fcab990c9ce45e0be2e434cf676",
+  "routes": [
+    {
+      "taskType": "planning",
+      "kind": "subscription",
+      "selector": "claude-opus-5-5",
+      "evidenceRef": "tango-planning-subscription-v1"
+    },
+    {
+      "taskType": "coding",
+      "kind": "subscription",
+      "selector": "gpt-6.2-sol",
+      "evidenceRef": "tango-coding-subscription-v1"
+    },
+    {
+      "taskType": "review",
+      "kind": "subscription",
+      "selector": "claude-sonnet-5-5",
+      "evidenceRef": "tango-review-subscription-v1"
+    }
+  ],
+  "priorExactModelProbes": {
+    "path": "/nix/store/634g3qbvij8qsf70r1dj856zc6xnm2p7-agent0-source-0e1b59013d506fcab990c9ce45e0be2e434cf676/deploy/route-probe-results.md",
+    "sha256": "97c0fa6a46117628f1505fd001b1771da5de522106d5d11a891fdeda136e53d9"
+  },
+  "serviceSpecificAuth": {
+    "claude": {
+      "wrappedAuthStatus": {
+        "loggedIn": true,
+        "authMethod": "claude.ai",
+        "apiProvider": "firstParty",
+        "subscriptionType": "pro"
+      }
+    },
+    "pi": {
+      "provider": "openai-codex",
+      "authType": "oauth",
+      "privateAgent0Owned": true,
+      "wrappedExactCatalogRow": [
+        "openai-codex",
+        "gpt-6.2-sol"
+      ]
+    }
+  },
+  "historicalNamespaceEvidence": {
+    "path": "/home/budchris/og/agent0-sandbox-draft/COMPOSED-VM-AND-CONTROLS.json",
+    "sha256": "a7ad8a285bce1f001bee9d76cdfa4af1009984db1130ed7f31251b1625a4e5e1"
+  },
+  "actualWrappedSettingsBefore": {
+    "path": "/home/budchris/og/agent0-launch-candidate/WRAPPED-SETTINGS-BEFORE.json",
+    "sha256": "708a85534955aaaaa008beec9e06918b10246fcbb0ab4c27b9bcc1d6fc0447cb"
+  },
+  "settingsProposal": {
+    "retry": {
+      "enabled": false,
+      "provider": {
+        "maxRetries": 0
+      }
+    },
+    "transport": "sse",
+    "cacheWarming": "off",
+    "compaction": {
+      "enabled": false
+    }
+  },
+  "claudeSettings": "Existing exact bwrap environment MAX_RETRIES=0, MAX_TURNS=1 and adapter tool-free flags retained",
+  "missingProductionEvidence": [
+    "Applied pinned Pi settings checked by the guarded worker inside composed production unit",
+    "Reconciliation of existing agent0-owned Pi process in session-142.scope",
+    "Owner confirmation dedicated token never configured in another poller, or exact competing-poller fencing evidence",
+    "Fresh pre-poll identity/webhook confirmation (handoff observations historical only)",
+    "Actual production unit DNS/external TLS/provider inference and private-owner plan reply acceptance"
+  ],
+  "limitations": [
+    "Catalog and OAuth type metadata do not prove fresh successful production inference",
+    "Historical VM synthetic credentials do not prove external TLS or production OAuth",
+    "Projected in-memory settings tests are not applied live settings",
+    "No OpenRouter records/projections; no PBR tools; six old probes exhausted"
+  ]
+}

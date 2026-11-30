@@ -1,0 +1,5 @@
+[
+  {"taskType":"planning","kind":"subscription","selector":"claude-opus-5-5","evidenceRef":"tango-planning-subscription-v1"},
+  {"taskType":"coding","kind":"subscription","selector":"gpt-6.2-sol","evidenceRef":"tango-coding-subscription-v1"},
+  {"taskType":"review","kind":"subscription","selector":"claude-sonnet-5-5","evidenceRef":"tango-review-subscription-v1"}
+]

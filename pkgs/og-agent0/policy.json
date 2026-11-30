@@ -1,0 +1,32 @@
+{
+  "agentUid": 995,
+  "workerUid": 1000,
+  "repo": "solrey3/Nix",
+  "baseSha": "59ce1ccc1e51dddde1e7845c1b5e91c8d85e7523",
+  "hosts": [
+    "alpha",
+    "bravo",
+    "charlie",
+    "delta",
+    "echo",
+    "foxtrot",
+    "golf",
+    "india",
+    "juliet",
+    "kilo",
+    "lima",
+    "mike",
+    "november",
+    "oscar",
+    "papa",
+    "quebec",
+    "tango"
+  ],
+  "proposalPrefixes": [
+    "hosts/tango/"
+  ],
+  "snapshotAt": 1795394133024,
+  "capabilities": [
+    "fleet.inventory.read"
+  ]
+}
