@@ -3,7 +3,7 @@
 
 {
   # Match the existing nixbld group GID on this nix-darwin installation.
-  ids.gids.nixbld = 350;
+  ids.gids.nixbld = 30000;
 
   # enable flakes globally
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
