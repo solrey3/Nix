@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+# Resolve the interpreter shipped with this image; don't depend on a terminal venv.
+while IFS= read -r line; do
+  if [[ "$line" == "export HERMES_PYTHON='"* ]]; then
+    python="${line#export HERMES_PYTHON=\'}"
+    python="${python%\'}"
+    exec "$python" /opt/nextcloud/nc.py "$@"
+  fi
+done < /bin/hermes
+echo 'Cannot resolve the image Python interpreter; ask the deployment administrator.' >&2
+exit 1

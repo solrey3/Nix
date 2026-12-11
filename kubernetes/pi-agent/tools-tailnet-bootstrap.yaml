@@ -1,0 +1,73 @@
+# OPERATOR ONLY. Approved first enrollment; never auto-apply this Pod.
+# Stop the Deployment and maintenance Pod first: one writer owns Tailscale state.
+# No Telegram/provider/SSH credentials and no Kubernetes token in this Pod.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pi-agent-tailnet-bootstrap
+  namespace: pi-agent
+  labels:
+    app: pi-agent
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: kilo
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  imagePullSecrets:
+    - name: pi-agent-registry
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: tailnet
+      image: ghcr.io/solrey3/pi-agent-tools-private@sha256:f0b7d1d3243f8e40067cecf12f2771711f5b9f3eb4893d063fb3cae866319ed6
+      command: [/bin/tini, -g, --, /bin/pi-agent-tailnet-start]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+      readinessProbe:
+        exec:
+          command: [/bin/pi-agent-tailnet-ready]
+        initialDelaySeconds: 5
+        periodSeconds: 10
+      volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: socket
+          mountPath: /run/tailscale
+        - name: bootstrap-key
+          mountPath: /run/secrets/pi-agent-tailnet
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: pi-agent-data
+    - name: socket
+      emptyDir:
+        medium: Memory
+        sizeLimit: 16Mi
+    - name: bootstrap-key
+      secret:
+        secretName: pi-agent-tailnet
+        defaultMode: 0440
+    - name: tmp
+      emptyDir:
+        medium: Memory
+        sizeLimit: 128Mi

@@ -7,4 +7,5 @@
   ];
 
   custom.k3sCluster.role = "bootstrap";
+  custom.k3sCluster.piAgent.enable = true;
 }

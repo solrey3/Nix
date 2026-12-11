@@ -1,0 +1,183 @@
+# Opt-in Telegram gateway; anonymous GHCR access verified and deployed on 2026-10-17.
+# Not wired into services.k3s.manifests; follow README.md before applying.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hermes
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hermes-config
+  namespace: hermes
+data:
+  config.yaml: |
+    model:
+      provider: openai-codex
+      default: gpt-6.1-sol
+      base_url: https://chatgpt.com/backend-api/codex
+    fallback_providers:
+      - provider: openrouter
+        model: openai/gpt-6.1-sol
+        base_url: https://openrouter.ai/api/v1
+        key_env: OPENROUTER_API_KEY
+    terminal:
+      backend: local
+      cwd: /data/workspace
+      timeout: 180
+    memory:
+      memory_enabled: true
+      user_profile_enabled: true
+    cron:
+      # Fail closed rather than silently lose restart-safe job isolation.
+      # A standard pod has no systemd user manager; validate before enabling cron.
+      require_restart_safe_scope: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes
+  namespace: hermes
+spec:
+  clusterIP: None
+  selector:
+    app: hermes
+  # Governing Service only; the gateway exposes no listener here.
+  ports:
+    - name: reserved
+      port: 9119
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: hermes
+  namespace: hermes
+spec:
+  serviceName: hermes
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hermes
+  template:
+    metadata:
+      labels:
+        app: hermes
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 120
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: ghcr.io/solrey3/hermes-agent@sha256:54f35e3e90ec1cfc59c20bce1117aadb02531fb38edc69fe32f76dbbc98b54ce
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: hermes-env
+                optional: false
+          env:
+            - name: GATEWAY_ALLOW_ALL_USERS
+              value: "false"
+            - name: TELEGRAM_ALLOW_ALL_USERS
+              value: "false"
+            - name: DISCORD_ALLOW_ALL_USERS
+              value: "false"
+            - name: SLACK_ALLOW_ALL_USERS
+              value: "false"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: nextcloud-credentials
+              mountPath: /run/secrets/nextcloud
+              readOnly: true
+            - name: nextcloud-tools
+              mountPath: /opt/nextcloud
+              readOnly: true
+            - name: nextcloud-tools
+              mountPath: /data/.hermes/skills/nextcloud-personal
+              readOnly: true
+          # No guessed HTTP or PID probe: validate gateway health semantics first.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+      volumes:
+        - name: config
+          configMap:
+            name: hermes-config
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: nextcloud-credentials
+          secret:
+            secretName: nextcloud-credentials
+            defaultMode: 0440
+        - name: nextcloud-tools
+          configMap:
+            name: hermes-nextcloud
+            defaultMode: 0444
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: local-path
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hermes-isolation
+  namespace: hermes
+spec:
+  podSelector:
+    matchLabels:
+      app: hermes
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443

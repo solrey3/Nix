@@ -59,6 +59,8 @@
 
   users.users.${config.custom.fleet.primaryUser}.openssh.authorizedKeys.keys = [
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILluiwZ/efnUYTmrf0lci6jIeQwYK7RbgcxGUIthlJYe tango-install"
+    # Dedicated main-agent identity, source-bound to its enrolled Tailscale node.
+    ''restrict,from="100.90.31.22,fd7a:115c:a1e0::442a:1f17" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC/c9cfJbWi4XdLyiAE+k4DJ8afvl/sWOQv19cEuScn3 pi-agent-to-tango pi-agent-to-tango''
   ];
 
   boot = {

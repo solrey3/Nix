@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - manifests.yaml
+configMapGenerator:
+  - name: hermes-nextcloud
+    namespace: hermes
+    files:
+      - SKILL.md=nextcloud/SKILL.md
+      - nc=nextcloud/nc
+      - nc.py=nextcloud/nc.py
+generatorOptions:
+  disableNameSuffixHash: true

@@ -1,0 +1,53 @@
+# Operator-only maintenance pod; NEVER auto-apply with the application.
+# Stop the Deployment and verify old processes are gone before mounting state.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pi-agent-maintenance
+  namespace: pi-agent
+  labels:
+    app: pi-agent
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: kilo
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  imagePullSecrets:
+    - name: pi-agent-registry
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: maintenance
+      image: ghcr.io/solrey3/pi-agent-tools-private@sha256:f0b7d1d3243f8e40067cecf12f2771711f5b9f3eb4893d063fb3cae866319ed6
+      command: [/bin/sleep, infinity]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          cpu: "1"
+          memory: 512Mi
+      volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: tmp
+          mountPath: /tmp
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: pi-agent-data
+    - name: tmp
+      emptyDir:
+        sizeLimit: 128Mi

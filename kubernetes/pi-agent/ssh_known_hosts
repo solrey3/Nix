@@ -1,0 +1,4 @@
+# Tango's Ed25519 host PUBLIC key read locally on Tango; never TOFU or ssh-keyscan trust.
+tango-pi-agent ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL3PDGVOpby6CbP3ydN8uZbr6qC8+ER0jfvQ1JdHRquZ
+# Juliet host public key supplied by owner.
+juliet-pi-agent ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAsVWpTTCMpD378X4c01Lj/Q0472ZRgtmCORrYHBHYey
