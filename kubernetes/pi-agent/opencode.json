@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode/big-pickle",
+  "small_model": "opencode/big-pickle",
+  "enabled_providers": ["opencode"],
+  "provider": {
+    "opencode": {
+      "options": {"apiKey": "public"},
+      "whitelist": [
+        "beam-free",
+        "big-pickle",
+        "deepseek-v4.1-flash-free",
+        "flint-40b-free",
+        "glm-5.3-flash-free",
+        "mimo-v2.6-flash-free",
+        "nemotron-3.5-lightning-free",
+        "nemotron-3.5-super-vl-free"
+      ]
+    }
+  },
+  "plugin": [],
+  "mcp": {},
+  "permission": {"*": "ask"},
+  "autoupdate": false
+}

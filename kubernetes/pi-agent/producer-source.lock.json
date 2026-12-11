@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "repository": "solrey3/pi",
+  "revision": "b62b144f430699344f4abeb7f095aeec593756e8",
+  "approvedPackageSHA256": "05901e83b69aa5466d83c0eed5ae9360476efbfe275ca088edb7f36b0c230d6d",
+  "delivery": "verified local vendor; no Git fetch or credentials in Nix",
+  "files": [
+    {
+      "repositoryPath": "agent/skills/web-search/SKILL.md",
+      "localPath": "skills/web-search/SKILL.md",
+      "sha256": "088b1c273c3f97f331ec318f86db5c8ba67958b2aa480cb302d14b10b66dc7f2"
+    },
+    {
+      "repositoryPath": "agent/skills/news-correspondent/SKILL.md",
+      "localPath": "skills/news-correspondent/SKILL.md",
+      "sha256": "52f8e1487588a9421e444eaa4521aa674c86a7c37d5fd07081990e128633047d"
+    },
+    {
+      "repositoryPath": "agent/skills/wiki-ingest/SKILL.md",
+      "localPath": "skills/wiki-ingest/SKILL.md",
+      "sha256": "389c8e72e72ee4fbdad227b81c5ee9e0809be41d41df1e8c6457ac4021a4b8ea"
+    },
+    {
+      "repositoryPath": "agent/skills/nba-scores/SKILL.md",
+      "localPath": "skills/nba-scores/SKILL.md",
+      "sha256": "fa721bf413fb048df143fa2ab36de247a34fcbd0b9b43dae3f4b90abc25f2c09"
+    },
+    {
+      "repositoryPath": "agent/skills/nba-standings/SKILL.md",
+      "localPath": "skills/nba-standings/SKILL.md",
+      "sha256": "5a6710679b058d9d1ce4e09e0bca4b1a265d635656f737ef24ac783b95f3a6e7"
+    },
+    {
+      "repositoryPath": "producer/lib/brave-search.mjs",
+      "localPath": "web-tools/brave-search.mjs",
+      "sha256": "da1fe52f00569d86a7be7b3aa5fb4ca22641351572a6d249bc74e4757f1e53c8"
+    }
+  ]
+}

@@ -4,7 +4,8 @@
 -- whichever of ~/Notes and ~/notes exists.
 local function notes_root()
   local candidates = {
-    vim.env.NOTES_REPO_PATH,
+    -- Keep the list contiguous: ipairs stops at the first nil.
+    vim.env.NOTES_REPO_PATH or "",
     "~/Notes",
     "~/notes",
   }

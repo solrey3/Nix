@@ -1,0 +1,18 @@
+[Unit]
+Description=Deejay owner-only Telegram Pi music assistant
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+Environment=PI_TELEGRAM_CONFIG=/home/budchris/.config/deejay-telegram/config.json
+Environment=PATH=/etc/profiles/per-user/budchris/bin:/run/current-system/sw/bin:/usr/bin:/bin
+WorkingDirectory=/home/budchris/deejay
+ExecStart=/etc/profiles/per-user/budchris/bin/node /home/budchris/deejay/bot.mjs
+Restart=on-failure
+RestartSec=15
+KillMode=control-group
+TimeoutStopSec=15
+UMask=0077
+LimitCORE=0
+[Install]
+WantedBy=default.target

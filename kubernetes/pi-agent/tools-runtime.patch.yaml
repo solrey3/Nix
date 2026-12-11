@@ -1,0 +1,95 @@
+# Reference patch for the approved runtime, now merged into manifests.yaml.
+# Never register this patch as a standalone k3s resource. Future changes still
+# require private-image pinning, a stopped backup and explicit rollout approval.
+spec:
+  template:
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: pi-agent-registry
+      containers:
+        - name: agent
+          image: ghcr.io/solrey3/pi-agent-tools-private@sha256:2e5f88da98d98f2d09155444f6d2b7a915a8ea680e0f5a0083416b3cfdbb82fa
+          volumeMounts:
+            - name: diagnostic-token
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+            - name: tailscale-socket
+              mountPath: /run/tailscale
+            - name: ssh-source
+              mountPath: /run/secrets/pi-agent-ssh
+              readOnly: true
+            - name: ssh-runtime
+              mountPath: /run/pi-agent-ssh
+        - name: tailnet
+          image: ghcr.io/solrey3/pi-agent-tools-private@sha256:2e5f88da98d98f2d09155444f6d2b7a915a8ea680e0f5a0083416b3cfdbb82fa
+          command: [/bin/tini, -g, --, /bin/pi-agent-tailnet-start]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+              ephemeral-storage: 32Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+              ephemeral-storage: 256Mi
+          readinessProbe:
+            exec:
+              command: [/bin/pi-agent-tailnet-ready]
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          # No liveness probe: a control-plane outage must not restart the main agent.
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tailscale-socket
+              mountPath: /run/tailscale
+            - name: tailnet-bootstrap
+              mountPath: /run/secrets/pi-agent-tailnet
+              readOnly: true
+            - name: tailnet-tmp
+              mountPath: /tmp
+      volumes:
+        - name: diagnostic-token
+          projected:
+            defaultMode: 0440
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        fieldPath: metadata.namespace
+        - name: tailscale-socket
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+        - name: ssh-source
+          secret:
+            secretName: pi-agent-tango-ssh
+            defaultMode: 0440
+        - name: ssh-runtime
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: tailnet-bootstrap
+          secret:
+            secretName: pi-agent-tailnet
+            optional: true
+            defaultMode: 0440
+        - name: tailnet-tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 128Mi

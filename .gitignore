@@ -36,6 +36,8 @@ id_ed25519
 
 # Tool caches
 .cache/
+__pycache__/
+*.py[cod]
 
 # Local plaintext machine/login notes
 .illmatic-login

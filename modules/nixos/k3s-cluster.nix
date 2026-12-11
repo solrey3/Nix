@@ -77,6 +77,8 @@ in
       description = "Out-of-store token file used by joining nodes.";
     };
 
+    piAgent.enable = lib.mkEnableOption "the opt-in Pi Durable Telegram workload (requires a published digest and provisioned credentials)";
+
     deployWorkloads = lib.mkOption {
       type = lib.types.bool;
       default = isBootstrap;
@@ -144,7 +146,7 @@ in
         "--write-kubeconfig-mode=0640"
         "--write-kubeconfig-group=k3s"
       ];
-      manifests = lib.mkIf cfg.deployWorkloads {
+      manifests = lib.mkIf cfg.deployWorkloads ({
         homelab.source = pkgs.writeText "homelab.yaml" (lib.replaceStrings
           [
             "@NODE_SELECTOR@"
@@ -167,7 +169,10 @@ in
           (builtins.readFile ../../kubernetes/homelab.yaml.in));
         tailscale-operator.source = ../../kubernetes/tailscale-operator.yaml;
         tailnet-web.source = ../../kubernetes/tailnet-web.yaml;
-      };
+      } // lib.optionalAttrs cfg.piAgent.enable {
+        pi-agent.source = ../../kubernetes/pi-agent/manifests.yaml;
+        pi-agent-rbac.source = ../../kubernetes/pi-agent/rbac.yaml;
+      });
     };
 
     # Only tailnet peers can reach the Kubernetes API, etcd, kubelet, or
@@ -199,7 +204,7 @@ in
       (share: {
         name = "${nas.mountRoot}/${share}";
         value = {
-          device = "${nas.host}:${nas.exportRoot}/${share}";
+          device = "${nas.lanHost}:${nas.exportRoot}/${share}";
           fsType = "nfs";
           options = [ "_netdev" "nofail" "x-systemd.automount" "x-systemd.idle-timeout=10min" ];
         };

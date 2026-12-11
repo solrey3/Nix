@@ -1,6 +1,6 @@
 # Hyprland keybindings
 
-Hyprland is available from SDDM on `bravo` and `quebec`. The shared configuration uses the Super key as its primary modifier.
+Hyprland is available from SDDM on `bravo`, `oscar`, `papa`, and `quebec`. The shared configuration uses the Super key as its primary modifier.
 
 ## Windows and workspaces
 

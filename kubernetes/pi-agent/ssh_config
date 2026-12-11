@@ -1,0 +1,45 @@
+# Fixed target and host key; GitHub Git continues to use HTTPS/gh.
+Host tango tango.tail32b131.ts.net 100.116.183.4 budchris@tango
+    HostName 100.116.183.4
+    User budchris
+    Port 22
+    HostKeyAlias tango-pi-agent
+    UserKnownHostsFile /etc/pi-agent/ssh_known_hosts
+    GlobalKnownHostsFile /dev/null
+    StrictHostKeyChecking yes
+    IdentityFile /run/pi-agent-ssh/private/id_ed25519
+    IdentitiesOnly yes
+    BatchMode yes
+    ForwardAgent no
+    ClearAllForwardings yes
+    RequestTTY no
+    PermitLocalCommand no
+    ConnectTimeout 15
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    ProxyCommand /bin/pi-agent-ssh-connect %h %p
+
+Host juliet juliet.tail32b131.ts.net 100.104.127.127 juiceworker@juliet
+    HostName 100.104.127.127
+    User juiceworker
+    Port 22
+    HostKeyAlias juliet-pi-agent
+    UserKnownHostsFile /etc/pi-agent/ssh_known_hosts
+    GlobalKnownHostsFile /dev/null
+    StrictHostKeyChecking yes
+    IdentityFile /run/pi-agent-ssh/private/id_ed25519
+    IdentitiesOnly yes
+    BatchMode yes
+    ForwardAgent no
+    ClearAllForwardings yes
+    RequestTTY no
+    PermitLocalCommand no
+    ConnectTimeout 15
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    ProxyCommand /bin/pi-agent-ssh-connect %h %p
+
+Host *
+    BatchMode yes
+    ForwardAgent no
+    ProxyCommand /bin/false
