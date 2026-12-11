@@ -5,16 +5,17 @@
 The remaining uncommitted work is now being captured on
 `cleanup/uncommitted-work` for a single draft review PR. The focused-PR sequence
 below is the historical recovery plan, not a claim that those PRs were opened.
-This snapshot includes workload sources, kilo activation wiring, and a
-source-bound Tango SSH key; merging is not approval to rebuild or deploy.
+This snapshot includes workload sources and an opt-in Nix module, but no host
+activation or new Tango SSH authorization. Review those changes separately;
+merging this snapshot is not approval to rebuild or deploy.
 
 Fresh offline validation: 29 unit tests passed (GitHub/runtime provisioning,
 Fabric fallback, Nextcloud), recovered Python sources and Deejay Node syntax
 passed, and the five changed/new Nix entry points parsed successfully.
 Credential-pattern matches were reviewed as format checks and dummy fixtures;
-no vault-backed scan was run. PyYAML, kubeconform and ShellCheck are unavailable
-locally, so full manifest/security validation remains pending. No live service,
-cluster, vault, or provider operations were performed during these checks.
+no vault-backed scan was run. The offline manifest assertions passed with
+PyYAML from the Nix store; kubeconform and ShellCheck remain unavailable locally.
+No live service, cluster, vault, or provider operations were performed.
 
 ## Recovery checkpoint
 

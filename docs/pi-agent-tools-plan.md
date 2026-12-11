@@ -1,7 +1,8 @@
 # Pi agent tools and privileged Tango SSH
 
-**Deployed with owner approval on 2026-10-30.** This document records the expanded
-runtime; use [the operator runbook](pi-agent.md) for routine operations/recovery.
+**Historical record of the 2026-10-30 rollout.** The image, SSH authorization
+and live checks below describe that rollout. See the [operator runbook](pi-agent.md)
+for the checked-in image and rollout prerequisites.
 
 ## Authority and topology
 

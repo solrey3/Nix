@@ -107,9 +107,8 @@ assert oc['enabled_providers']==['opencode']
 assert oc['provider']['opencode']['options']['apiKey']=='public'
 assert all(m=='big-pickle' or m.endswith('-free') for m in oc['provider']['opencode']['whitelist'])
 assert oc['plugin']==[] and oc['mcp']=={} and oc['autoupdate'] is False
-assert (config['PI_PROVIDER'],config['PI_MODEL']) in [
- ('openai-codex','gpt-6.1-sol'),('openrouter','openai/gpt-6.1-sol')]
-assert not any(e['name']=='PI_PLUGINS' for e in pod['containers'][0]['env'])
+assert (config['PI_PROVIDER'],config['PI_MODEL']) == ('openai-codex','gpt-6.1-sol')
+assert not any(e['name'] in {'PI_PLUGINS', 'OPENROUTER_API_KEY'} for e in pod['containers'][0]['env'])
 claim=next(d for d in docs if d['kind']=='PersistentVolumeClaim')
 assert claim['spec']['storageClassName']=='local-path'
 network=next(d['spec'] for d in docs if d['kind']=='NetworkPolicy')
@@ -138,7 +137,7 @@ assert patch['automountServiceAccountToken'] is False
 assert patch['imagePullSecrets']==[{'name':'pi-agent-registry'}]
 agent,tailnet=patch['containers']
 assert agent['name']=='agent' and tailnet['name']=='tailnet'
-assert agent['image']==tailnet['image']
+assert agent['image']==tailnet['image']==live_tailnet['image']==pod['containers'][0]['image']
 assert agent['image'].startswith('ghcr.io/solrey3/pi-agent-tools-private@sha256:')
 assert tailnet['securityContext']['capabilities']['drop']==['ALL']
 assert tailnet['securityContext']['allowPrivilegeEscalation'] is False

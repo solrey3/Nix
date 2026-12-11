@@ -25,7 +25,7 @@ spec:
       type: RuntimeDefault
   containers:
     - name: maintenance
-      image: ghcr.io/solrey3/pi-agent-tools-private@sha256:f0b7d1d3243f8e40067cecf12f2771711f5b9f3eb4893d063fb3cae866319ed6
+      image: ghcr.io/solrey3/pi-agent-tools-private@sha256:2e5f88da98d98f2d09155444f6d2b7a915a8ea680e0f5a0083416b3cfdbb82fa
       command: [/bin/sleep, infinity]
       securityContext:
         allowPrivilegeEscalation: false

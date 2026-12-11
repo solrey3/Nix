@@ -1,6 +1,5 @@
-# Private tools image; dedicated pull-only credential verified by full download.
-# Owner-approved main-agent access: privileged Tango SSH over its own Tailscale node.
-# Direct diagnostic RBAC is unchanged; SSH intentionally grants broader fleet authority.
+# Private tools image; verify this digest with a pull-only credential before rollout.
+# Privileged Tango SSH requires separate host authorization; this manifest does not grant it.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -23,6 +22,7 @@ metadata:
   name: pi-agent-config
   namespace: pi-agent
 data:
+  # Pi provider ID, independent of the standalone Codex CLI and Fabric login.
   PI_PROVIDER: openai-codex
   PI_MODEL: gpt-6.1-sol
   PI_THINKING: low
@@ -418,12 +418,6 @@ spec:
                 secretKeyRef:
                   name: pi-agent-telegram
                   key: TELEGRAM_ALLOWED_USER_IDS
-            # Temporary primary route; no automatic fallback or Codex auth copied.
-            - name: OPENROUTER_API_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: pi-agent-openrouter
-                  key: OPENROUTER_API_KEY
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

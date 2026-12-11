@@ -2,17 +2,16 @@
 
 ## Current state and authority
 
-One Pi Durable Telegram Deployment runs on **kilo**, controlled from **Tango**.
-Telegram: [@DevilsPiBot](https://t.me/DevilsPiBot).
-Primary remains **`openrouter` / `openai/gpt-6.1-sol`**, thinking `low`, with no
-invented/automatic provider fallback. The owner requested this temporary route after
-hitting the OpenAI subscription limit; the previously live Codex route was replaced
-with OpenRouter in the persisted kilo manifest and the Pod restarted. Startup and
-a small real exact-model request passed; 2/2 ready, zero restarts. No scheduled
-switchback or quota polling is configured: return to Codex on explicit request once
-its limit resets. Fabric's separate Codex-to-Claude helper is unchanged.
-OpenRouter uses API billing; `/status` costs
-are estimates, not the billing ledger. `PI_PLUGINS` remains unset.
+The checked-in Pi Durable Telegram manifest targets **kilo** and configures
+Pi provider **`openai-codex`** with model **`gpt-6.1-sol`** and thinking `low`.
+`openai-codex` is Pi's provider ID; it does not mean Pi invokes the standalone
+Codex CLI or uses Fabric's separate login. No automatic provider fallback is
+configured and `PI_PLUGINS` remains unset. The manifest does not establish the
+currently running route or prove that Pi's provider authentication works.
+
+The earlier rollout for [@DevilsPiBot](https://t.me/DevilsPiBot) used OpenRouter
+(`openai/gpt-6.1-sol`) temporarily. Any live checks noted below describe the
+rollout tested at the time, not this repository snapshot.
 
 **The owner approved the agent as the main homelab agent with privileged
 `budchris@tango` SSH access.** That account has passwordless sudo, Nix trust and
@@ -33,14 +32,15 @@ Application: smixs/pi-durable-telegram **v0.1.8**, pinned commit
 pinned source/npm dependencies; v0.1.8 was on GitHub, not npm. Node 24.21.0 satisfies
 upstream >=22.19. Startup is the compiled `pi-durable-telegram run`, no systemd installer.
 
-Current **private** image:
+**Private** image pinned by the checked-in manifests:
 
 ```text
-ghcr.io/solrey3/pi-agent-tools-private@sha256:f0b7d1d3243f8e40067cecf12f2771711f5b9f3eb4893d063fb3cae866319ed6
+ghcr.io/solrey3/pi-agent-tools-private@sha256:2e5f88da98d98f2d09155444f6d2b7a915a8ea680e0f5a0083416b3cfdbb82fa
 ```
 
-Tag `0.1.8-06362c91db1c-24a5051159ea`. Package owner/private visibility and a complete
-pull with the dedicated read:packages PAT were verified; anonymous access was denied.
+Verify private visibility and pull this exact digest with the dedicated
+`read:packages` credential before any approved rollout. The expanded-runtime
+record below describes the earlier image and its verification.
 The image contains proprietary Claude Code: do not publish it in the existing public
 package. Private use remains subject to vendor terms. The narrow Nix unfree predicate
 allows only claude-code; image metadata marks private-required-license-review.
@@ -56,15 +56,15 @@ verified free OpenCode models, anonymous key `public`, default/small model big-p
 no other providers, external plugins/MCP or auto-update. A real anonymous big-pickle
 request returned OK with reported cost 0. Model prices/availability are not immutable. No rotating OAuth files were copied from another active app. Child tools share their user's readable files and authority.
 
-`kubernetes/pi-agent/manifests.yaml` and `rbac.yaml` are registered through
-`modules/nixos/k3s-cluster.nix`; `hosts/kilo/default.nix` enables the opt-in workload.
-Only the Pi manifest sources are atomically installed into kilo's
-`/var/lib/rancher/k3s/server/manifests/pi-agent.yaml` and `pi-agent-rbac.yaml`.
-No whole-fleet or broad Tango/kilo host rebuild was performed.
-`maintenance.yaml` and `tools-tailnet-bootstrap.yaml` are **operator-only** and never
-auto-applied. `tools-runtime.patch.yaml` is a reference, already merged into the main
-manifest. New repository files remain uncommitted; commit reviewed nonsecret changes
-before relying on Git for recovery, preserving unrelated working-tree changes.
+`modules/nixos/k3s-cluster.nix` can register `manifests.yaml` and `rbac.yaml` on
+kilo, but `custom.k3sCluster.piAgent.enable` defaults to false and no host in
+this change enables it. The manifest requests one replica, so enabling it or
+applying it directly is a rollout. Review activation and the Tango authorization
+separately. Before any approved rollout, verify the exact image pull, provision
+required secrets, verify Pi's provider authentication and take a stopped backup
+if replacing an existing workload. After rollout, verify a real exact-model reply.
+`maintenance.yaml` and `tools-tailnet-bootstrap.yaml` are **operator-only**;
+`tools-runtime.patch.yaml` is a reference, not a standalone resource.
 
 See [the expanded-runtime record](pi-agent-tools-plan.md) for versions, checksums,
 credential provenance, enrollment and detailed validation results.
@@ -89,8 +89,9 @@ Agent addresses: `100.90.31.22`, `fd7a:115c:a1e0::442a:1f17`.
 Tango endpoint: `100.116.183.4:22`. `ssh tango` uses a pinned Ed25519 host key, strict
 checking, the dedicated identity, batch mode and no forwarding. Other default SSH
 targets are rejected. The dedicated Tango authorization is source-bound to those
-exact agent addresses with `restrict`; existing user keys were preserved. Its public
-entry is also in `hosts/tango/default.nix`. No server private key or fleet key was read
+exact agent addresses with `restrict` in the earlier rollout. The checked-in host
+configuration does not grant this authorization; review it separately before
+changing host access. No server private key or fleet key was read
 into the image. A full Pod replacement retained identity and access without a
 bootstrap auth key. Arbitrary shell/public HTTPS is not a universal anti-tunneling
 sandbox; privileged Tango access intentionally extends beyond direct pod restrictions.
@@ -99,7 +100,8 @@ Credential references (never paste values into chat/logs/argv/Nix):
 
 | Purpose | Reference / Kubernetes storage |
 |---|---|
-| Bot, numeric allowlist, OpenRouter key | `op://Homelab/DevilsPiBot/env`; split into `pi-agent-telegram`, `pi-agent-openrouter` |
+| Bot and numeric allowlist | `pi-agent-telegram`; the legacy `provision-secrets.py` also provisions `pi-agent-openrouter` from `op://Homelab/DevilsPiBot/env`, but the checked-in Deployment does not mount or require the OpenRouter Secret |
+| Pi `openai-codex` provider auth | Verify Pi can use its configured `/data/auth/auth.json` before the rollout; do not infer Pi auth from Fabric or CLI login |
 | GitHub repository PAT | `op://3hkarpta4if4ybjz3ne464eofi/x6c5lssptfrgubc4tfwgwuhmdq/3vmdsyz3pkkhq4huxztvncrfea`; `pi-agent-github` |
 | Image pull-only classic PAT | `op://3hkarpta4if4ybjz3ne464eofi/mjtpriqyo5hmjblwdnxpqln5ze/zw2e4nnjs6fiieec5ljzejswb4`; `pi-agent-registry` |
 | Dedicated Tango SSH key | `op://Homelab/Pi Agent Tango SSH/private-key` and `/public-key`; `pi-agent-tango-ssh` |
@@ -140,11 +142,9 @@ Persistent `/data` holds SQLite and sidecars/locks, workspace/inbox, home,
 `/data/auth/auth.json`, and **Tailscale private identity state**. App directories are
 UID/GID 1000, mode 0700 (possibly setgid); auth/DB/private state files are private.
 Home/.config ownership was repaired while stopped, using a validated exact PV path,
-not a privileged container. The writable auth store is currently `{}` for the
-API-key provider; no Codex credentials were copied. Codex remains disabled pending
-its legacy OAuth/third-party authorization review; do not silently switch it back.
-This refers to Pi's primary provider; the independently authorized Fabric OAuth
-login does not reactivate Pi's Codex provider.
+not a privileged container. The prior OpenRouter rollout used an empty Pi auth
+store. Do not assume that backup can authenticate the checked-in `openai-codex`
+route, and do not copy Fabric or standalone CLI credentials as a substitute.
 
 ## Operator commands
 
@@ -221,11 +221,12 @@ normal k3s reconciliation was restored and source/live manifest SHA256s match.
 Instructions are not writable by UID 1000; ConfigMap subPath updates require a Pod
 replacement. The app re-reads this configured instructions file for requests.
 
-The replacement Pod is 2/2 ready, zero restarts. Post-replacement real Codex primary,
-controlled-failure/live tool-disabled Claude fallback, anonymous OpenCode request
+That replacement Pod was 2/2 ready with zero restarts. Post-replacement checks
+included Fabric's primary route and controlled-failure/live tool-disabled Claude
+fallback, an anonymous OpenCode request
 (reported cost 0), Claude login persistence, exact Tailscale identity/tag/addresses,
 Tango SSH/sudo/Nix, gh authentication and restricted direct API checks passed.
-Startup logs still name openrouter/openai/gpt-6.1-sol. Source/image/bounded-log
+Pi startup logs for that rollout named `openrouter/openai/gpt-6.1-sol`. Source/image/bounded-log
 reference-value scans passed. No image publication or other-host deployment occurred.
 
 Runtime --apply also requires the published private digest. Re-running it may
@@ -330,8 +331,9 @@ Tango's exact source-bound authorization after verifying the new addresses.
   Lost/expired identity may require fresh enrollment; do not blindly reuse a spent key.
 - Upgrades: review upstream/security/Node and **DB migrations**, stop and take a
   verified encrypted backup. Build/test, obtain publishing/deployment approval,
-  verify private visibility/full pull with pull-only auth, pin all three runtime/
-  maintenance image references, then atomically install only Pi sources on kilo.
+  verify private visibility/full pull with pull-only auth, pin the same digest in
+  the Deployment, maintenance Pod, reference patch and bootstrap Pod, then
+  atomically install only Pi sources on kilo.
   Use a new immutable tag/digest, never latest. Do not activate unrelated host changes.
 - Rollback: stop first. Binary rollback is not database rollback; restore a whole
   pre-upgrade backup if schema compatibility is uncertain. Returning to the old
