@@ -64,23 +64,40 @@
     linger = true;
   };
 
-  home-manager.users.${config.custom.fleet.primaryUser}.systemd.user.services.t3code =
-    let
-      t3code = inputs.nixpkgs-t3code.legacyPackages.${pkgs.stdenv.hostPlatform.system}.t3code;
-    in
-    {
-      Unit.Description = "T3 Code server";
+  home-manager.users.${config.custom.fleet.primaryUser}.systemd.user.services = {
+    t3code =
+      let
+        t3code = inputs.nixpkgs-t3code.legacyPackages.${pkgs.stdenv.hostPlatform.system}.t3code;
+      in
+      {
+        Unit.Description = "T3 Code server";
+        Service = {
+          # Tailscale Serve already proxies to this loopback address.
+          ExecStart = "${lib.getExe' t3code "t3"} serve --host 127.0.0.1 --port 3773";
+          WorkingDirectory = "%h";
+          Restart = "on-failure";
+          RestartSec = "5s";
+          # Foreground startup output can include a one-time pairing link.
+          StandardOutput = "null";
+        };
+        Install.WantedBy = [ "default.target" ];
+      };
+
+    # Pi's `hermes` provider reaches juliet's loopback-only Hermes API server
+    # here; its bearer key stays in ~/.config/hermes/api-key outside Nix.
+    hermes-tunnel = {
+      Unit = {
+        Description = "SSH tunnel to Hermes Agent API on juliet (localhost:8642)";
+        After = [ "network-online.target" ];
+      };
       Service = {
-        # Tailscale Serve already proxies to this loopback address.
-        ExecStart = "${lib.getExe' t3code "t3"} serve --host 127.0.0.1 --port 3773";
-        WorkingDirectory = "%h";
-        Restart = "on-failure";
+        ExecStart = "${lib.getExe' pkgs.openssh "ssh"} -N -T -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 127.0.0.1:8642:127.0.0.1:8642 juliet";
+        Restart = "always";
         RestartSec = "5s";
-        # Foreground startup output can include a one-time pairing link.
-        StandardOutput = "null";
       };
       Install.WantedBy = [ "default.target" ];
     };
+  };
 
   boot = {
     initrd.availableKernelModules = [
