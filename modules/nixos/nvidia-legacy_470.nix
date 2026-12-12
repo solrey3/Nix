@@ -12,7 +12,8 @@
     powerManagement.enable = false;
     powerManagement.finegrained = false;
     open = false;
-    nvidiaSettings = true;
+    # nvidia-settings 470 depends on gtk2, which nixpkgs now marks broken.
+    nvidiaSettings = false;
     package = config.boot.kernelPackages.nvidiaPackages.legacy_470;
   };
 }
