@@ -57,9 +57,30 @@
     avahi.enable = lib.mkForce false;
   };
 
-  users.users.${config.custom.fleet.primaryUser}.openssh.authorizedKeys.keys = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILluiwZ/efnUYTmrf0lci6jIeQwYK7RbgcxGUIthlJYe tango-install"
-  ];
+  users.users.${config.custom.fleet.primaryUser} = {
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILluiwZ/efnUYTmrf0lci6jIeQwYK7RbgcxGUIthlJYe tango-install"
+    ];
+    linger = true;
+  };
+
+  home-manager.users.${config.custom.fleet.primaryUser}.systemd.user.services.t3code =
+    let
+      t3code = inputs.nixpkgs-t3code.legacyPackages.${pkgs.stdenv.hostPlatform.system}.t3code;
+    in
+    {
+      Unit.Description = "T3 Code server";
+      Service = {
+        # Tailscale Serve already proxies to this loopback address.
+        ExecStart = "${lib.getExe' t3code "t3"} serve --host 127.0.0.1 --port 3773";
+        WorkingDirectory = "%h";
+        Restart = "on-failure";
+        RestartSec = "5s";
+        # Foreground startup output can include a one-time pairing link.
+        StandardOutput = "null";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
 
   boot = {
     initrd.availableKernelModules = [
