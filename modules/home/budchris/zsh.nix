@@ -1,6 +1,9 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 {
+  # User-installed tools such as Hermes live here.
+  home.sessionPath = lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ "$HOME/.local/bin" ];
+
   programs.zsh = {
     enable = pkgs.stdenv.hostPlatform.isDarwin;
     enableCompletion = true;
@@ -13,7 +16,21 @@
       size = 100000;
     };
 
+    # Hermes checks both startup files for a literal PATH entry before
+    # attempting to append one; Home Manager's files are read-only.
+    profileExtra = ''
+      case ":$PATH:" in
+        *":$HOME/.local/bin:"*) ;;
+        *) export PATH="$HOME/.local/bin:$PATH" ;;
+      esac
+    '';
+
     initContent = ''
+      case ":$PATH:" in
+        *":$HOME/.local/bin:"*) ;;
+        *) export PATH="$HOME/.local/bin:$PATH" ;;
+      esac
+
       # Ghostty advertises TERM=xterm-ghostty. On machines without that
       # terminfo entry, programs such as tmux fail with
       # "missing or unsuitable terminal: xterm-ghostty". Fall back to the
