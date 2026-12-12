@@ -1,8 +1,13 @@
 # Tango-only staging. Importing this module changes no host behavior by default.
-{ config, lib, pkgs, ... }:
+{ config, inputs, lib, pkgs, ... }:
 let
   cfg = config.services.agent0;
-  artifacts = import ../../pkgs/agent0 { inherit pkgs; tangoStatusEnabled = config.services.ogAgent0Ingress.tangoStatus.enable; };
+  # The qualified package set, independent of the fleet's nixpkgs updates.
+  agent0Pkgs = import inputs.nixpkgs-agent0 {
+    inherit (pkgs.stdenv.hostPlatform) system;
+    config.allowUnfree = true;
+  };
+  artifacts = import ../../pkgs/agent0 { pkgs = agent0Pkgs; tangoStatusEnabled = config.services.ogAgent0Ingress.tangoStatus.enable; };
 in
 {
   # Qualified support definition only; no worker unit/socket/reference by default.
