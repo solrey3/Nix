@@ -10,15 +10,10 @@
     let
       t3code = inputs.nixpkgs-t3code.legacyPackages.${pkgs.stdenv.hostPlatform.system}.t3code;
       home = config.home.homeDirectory;
-      # Hermes is a self-updating git install outside Nix; T3's local ACP
-      # provider takes an executable without arguments.
-      hermes-acp = pkgs.writeShellScriptBin "hermes-acp" ''
-        exec "$HOME/.local/bin/hermes" acp "$@"
-      '';
     in
     {
-      home.packages = [ hermes-acp ];
-
+      # Hermes is a self-updating git install outside Nix; its own
+      # ~/.local/bin/hermes-acp is the executable for T3's local ACP provider.
       launchd.agents.t3code = {
         enable = true;
         config = {
