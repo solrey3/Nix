@@ -1,6 +1,6 @@
 # Owner-commissioned CR submit/status channel. Nix generates the two unit changes.
 # No systemd control-directory overrides, credentials, accounts or provider policy.
-{ lib, ... }:
+{ config, lib, ... }:
 let
  receiver = builtins.storePath "/nix/store/dpzdb7q1fcyn495hawbjl9i76x8dxixs-candidate";
  launcher = builtins.storePath "/nix/store/wh19l7bnphr55j373wjaxg41x59i91nk-agent0-tango-cr";
@@ -9,7 +9,8 @@ let
 in {
  # Source imports used by --add artifacts need explicit closure retention.
  system.extraDependencies = [ receiver launcher parent main ];
- systemd.services.agent0.serviceConfig.ExecStart = lib.mkForce "${launcher}";
+ # The native launcher replaces this one when services.agent0.native is enabled.
+ systemd.services.agent0.serviceConfig.ExecStart = lib.mkIf (!config.services.agent0.native.enable) (lib.mkForce "${launcher}");
  systemd.services.og-agent0-ingress.serviceConfig = {
   # Existing status module uses mkForce; this reviewed override selects only its
   # executable/state list, not a higher-priority systemd control file.
