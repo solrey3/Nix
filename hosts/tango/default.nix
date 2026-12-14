@@ -7,6 +7,7 @@
     ./disk-config.nix
     ./agent0.nix
     ./agent0-stage.nix
+    ./agent0-native.nix
     ../../pkgs/og-agent0/module.nix
     ./og-delegation.nix
     ./og-cr.nix
