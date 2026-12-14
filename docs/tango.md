@@ -47,7 +47,7 @@ sudo chown -R budchris:users /srv/nixos
 cd /srv/nixos
 ```
 
-Use Pi interactively from this checkout when agent assistance is needed. Keep model credentials in the user's normal Pi configuration and secrets in 1Password.
+Use Pi or Codex interactively from this checkout. Home Manager installs Codex from the fleet's `nixos-unstable` pin and configures it to write within the workspace and ask for approval when it needs to run outside the sandbox. To sign in on headless Tango, run `codex login --device-auth` as `budchris`. Keep credentials out of the Nix configuration.
 
 ## deploy-rs
 
