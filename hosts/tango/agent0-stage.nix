@@ -9,6 +9,9 @@
     coordination = true;
     inventory = true;
     startAtBoot = true;
+    # Owner decision (2026-12-14): budchris permissions, only through the
+    # owner's own whitelist.
+    owner = true;
   };
 
   # Proposed live settings edit for separately approved activation only.

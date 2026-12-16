@@ -17,6 +17,7 @@ let
     pkgs = agent0Pkgs;
     coordinationEnabled = cfg.coordination;
     fleetInventoryEnabled = cfg.inventory;
+    ownerEnabled = cfg.owner;
   };
   unitNames = [ "agent0.service" "agent0-tools.service" "agent0-tools.socket" ];
   unitFiles = map (name: { inherit name; file = pkgs.writeText name config.systemd.units.${name}.text; }) unitNames;
@@ -55,6 +56,11 @@ in {
       default = true;
       description = "Own immutable configured fleet source inventory only; no live-host or apply authority.";
     };
+    owner = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Owner bridge: Agent0 acts as the owner's account only for entries the owner whitelists (default deny).";
+    };
     startAtBoot = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -74,18 +80,23 @@ in {
     services.agent0Tooling = {
       enable = true;
       github.enable = lib.mkForce false; # No credential/read API route yet.
+      owner.enable = cfg.owner;
     };
     # A switch must never stop the bot mid-turn: a busy stop parks it in HOLD.
     # Restarting the worker would restart the bot too (Requires=). New versions
     # take effect through Agent0's own idle-gated activation or at boot.
     systemd.services.agent0-tools.restartIfChanged = false;
+    # The bot requires the owner bridge too, so the same rule applies to it.
+    systemd.services.agent0-owner = lib.mkIf cfg.owner { restartIfChanged = false; };
     systemd.services.agent0 = {
       restartIfChanged = false;
       description = lib.mkForce "Agent0 native primary agent (isolated workspace; external delegates OFF)";
       wantedBy = lib.mkForce (lib.optional cfg.startAtBoot "multi-user.target");
       # Agent0 and OG are independent operators. Do not pull in or wait for OG.
-      requires = lib.mkForce [ "agent0-tools.socket" "agent0-tools.service" ];
-      after = lib.mkForce [ "network-online.target" "agent0-tools.socket" "agent0-tools.service" ];
+      requires = lib.mkForce ([ "agent0-tools.socket" "agent0-tools.service" ]
+        ++ lib.optionals cfg.owner [ "agent0-owner.socket" "agent0-owner.service" ]);
+      after = lib.mkForce ([ "network-online.target" "agent0-tools.socket" "agent0-tools.service" ]
+        ++ lib.optionals cfg.owner [ "agent0-owner.socket" "agent0-owner.service" ]);
       # The old Pi CLI preStart/settings initialization is not native auth or
       # startup qualification and must not rewrite existing settings here.
       preStart = lib.mkForce "";
@@ -93,12 +104,12 @@ in {
         ExecStart = lib.mkForce "${artifacts.launcher}/bin/agent0-native-chat";
         Restart = lib.mkForce "no"; # No replay by automatic restart.
         # Preserve optional human CR compatibility without a required OG mount.
-        BindReadOnlyPaths = lib.mkForce [
+        BindReadOnlyPaths = lib.mkForce ([
           "%d" "/run/current-system"
           "-/run/systemd/resolve/stub-resolv.conf"
           "-/run/systemd/resolve/resolv.conf"
           "-/run/og-agent0" "/run/agent0-tools"
-        ];
+        ] ++ lib.optional cfg.owner "/run/agent0-owner");
       };
     };
   };

@@ -1,6 +1,6 @@
 # Proposed immutable native package only; no build/login/start at evaluation.
 # Private app source remains outside this public Git repository.
-{ pkgs, coordinationEnabled ? true, fleetInventoryEnabled ? true }:
+{ pkgs, coordinationEnabled ? true, fleetInventoryEnabled ? true, ownerEnabled ? false }:
 let
   source = import ./native-source.nix;
   runtimeLock = builtins.fromJSON (builtins.readFile (source + "/deploy/flake.lock"));
@@ -11,7 +11,7 @@ let
   runtimePkgs = import runtimeNixpkgs.outPath { system = pkgs.stdenv.hostPlatform.system; };
   durableArtifact = import (source + "/deploy/pi-durable-package.nix") { pkgs = runtimePkgs; };
   launcher = import (source + "/deploy/native-launcher.nix") {
-    inherit pkgs durableArtifact coordinationEnabled fleetInventoryEnabled;
+    inherit pkgs durableArtifact coordinationEnabled fleetInventoryEnabled ownerEnabled;
     # fileset.root needs a filesystem path, not a contextual store string.
     # Discard context ONLY for this path view; exported source and manifest /
     # profile references retain the checked string and canonical dependency.
