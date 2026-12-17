@@ -241,7 +241,7 @@ ShellRoot {
                     spacing: 4
 
                     Repeater {
-                        model: 5
+                        model: 9
                         PanelButton {
                             required property int index
                             property int workspaceNumber: index + 1
