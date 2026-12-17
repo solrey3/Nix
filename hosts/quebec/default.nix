@@ -96,6 +96,11 @@
       scale = 1.5;
       terminalOpacity = "1.0";
     };
+    wayland.windowManager.hyprland.settings.monitor = lib.mkForce [
+      { output = "eDP-1"; mode = "2880x1920@120"; position = "0x0"; scale = 1.5; }
+      # The XYM panel is already at its native 1080p; 2x scaling halves its usable workspace.
+      { output = "desc:XYM M156F1"; mode = "1920x1080@60"; position = "1920x0"; scale = 1; }
+    ];
   };
 
   # Change this only after reading the NixOS release notes.

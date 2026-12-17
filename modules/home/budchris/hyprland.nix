@@ -100,9 +100,16 @@ let
           fi
         elif [ "$internal" = true ]; then
           # Restore the panel before a disconnected external leaves no output.
-          ${pkgs.hyprland}/bin/hyprctl eval 'hl.monitor({output="eDP-1", mode="2880x1920@120", position="auto", scale=1.5, disabled=false})'
+          ${pkgs.hyprland}/bin/hyprctl eval 'hl.monitor({output="eDP-1", mode="2880x1920@120", position="0x0", scale=1.5, disabled=false})'
           ${pkgs.procps}/bin/pkill -x hyprpaper || true
           ${pkgs.hyprpaper}/bin/hyprpaper &
+        elif [ "$external" = true ] && [ "$internal" = false ]; then
+          # Hotplug and older auto-position rules can move the laptop to the right.
+          # Correct the layout only when it drifts, rather than every poll.
+          misplaced=$(${pkgs.jq}/bin/jq -r 'any(.[]; (.name == "eDP-1" and (.x != 0 or .y != 0)) or (.description == "XYM M156F1" and (.x != 1920 or .y != 0)))' <<< "$monitors")
+          if [ "$misplaced" = true ]; then
+            ${pkgs.hyprland}/bin/hyprctl eval 'hl.monitor({output="eDP-1", mode="2880x1920@120", position="0x0", scale=1.5, disabled=false}); hl.monitor({output="desc:XYM M156F1", mode="1920x1080@60", position="1920x0", scale=1, disabled=false})'
+          fi
         fi
       fi
       [ "''${1:-}" = --once ] && break
