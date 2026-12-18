@@ -45,6 +45,11 @@ in {
   # The worker module comes from the private source and is evaluated with the
   # qualified package set, not the fleet's.
   imports = [
+    (import (source + "/deploy/news-correspondent.nix") {
+      pkgs = agent0Pkgs;
+      inherit (artifacts) durableArtifact;
+      source = /. + builtins.unsafeDiscardStringContext source;
+    })
     (lib.setDefaultModuleLocation toolWorker
       ({ config, lib, ... }@args: import toolWorker (args // { pkgs = agent0Pkgs; })))
   ];
@@ -77,6 +82,12 @@ in {
     system.extraDependencies = [ source ];
     # Package-only qualification target; not part of the system toplevel.
     system.build.agent0NativeBundle = bundle;
+    # No change to chat routing or to the owner whitelist.
+    services.agent0News = {
+      enable = true;
+      publish = true;
+      timer = false;
+    };
     services.agent0Tooling = {
       enable = true;
       github.enable = lib.mkForce false; # No credential/read API route yet.
