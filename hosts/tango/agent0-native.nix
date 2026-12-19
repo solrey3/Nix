@@ -86,7 +86,7 @@ in {
     services.agent0News = {
       enable = true;
       publish = true;
-      timer = false;
+      timer = true;
     };
     services.agent0Tooling = {
       enable = true;
