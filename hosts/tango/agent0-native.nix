@@ -87,6 +87,7 @@ in {
       enable = true;
       publish = true;
       timer = true;
+      personalReddit = true;
     };
     services.agent0Tooling = {
       enable = true;
