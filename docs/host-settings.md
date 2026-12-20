@@ -60,7 +60,7 @@ Other configurable settings:
 - `workloadSelector`: defaults to pinning stateful workloads to `kilo`.
 - `tailnetDomain`: MagicDNS suffix for private HTTPS dashboard links, default
   `tail32b131.ts.net`. The operator discovers the actual tailnet suffix at runtime.
-- `serviceURLs`: `jellyfin`, `navidrome`, `sabnzbd`, and `pihole` dashboard links,
+- `serviceURLs`: `jellyfin`, `sabnzbd`, and `pihole` dashboard links,
   defaulting to `https://SERVICE.<tailnetDomain>` (Pi-hole includes `/admin/`).
   These override links, not proxy hostname configuration. See
   [private web access](tailnet-web.md) for operator credentials and access policy.
