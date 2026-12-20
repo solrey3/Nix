@@ -3,7 +3,6 @@
 Desired endpoints (Tailscale connected, subject to tailnet access policy):
 
 - https://jellyfin.tail32b131.ts.net
-- https://navidrome.tail32b131.ts.net
 - https://sabnzbd.tail32b131.ts.net
 - https://pihole.tail32b131.ts.net/admin/
 

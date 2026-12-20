@@ -13,7 +13,7 @@ def check(path, selector, mount, uid, gid, url):
         doc["metadata"]["name"]: doc["spec"]["template"]["spec"]
         for doc in docs if doc["kind"] == "Deployment"
     }
-    for name in ("jellyfin", "navidrome", "pihole"):
+    for name in ("jellyfin", "pihole"):
         assert deployments[name]["nodeSelector"] == selector
     for spec in deployments.values():
         for volume in spec.get("volumes", []):
@@ -33,9 +33,11 @@ def check(path, selector, mount, uid, gid, url):
     assert services["jellyfin"]["ports"] == [{
         "name": "http", "port": 8096, "targetPort": "http"
     }]
-    for name in ("navidrome", "sabnzbd"):
-        assert services[name]["type"] == "ClusterIP"
-        assert all("nodePort" not in port for port in services[name]["ports"])
+    assert services["sabnzbd"]["type"] == "ClusterIP"
+    assert all("nodePort" not in port for port in services["sabnzbd"]["ports"])
+    assert "navidrome" not in deployments and "navidrome" not in services
+    assert any(doc["kind"] == "PersistentVolumeClaim" and
+               doc["metadata"]["name"] == "navidrome-data" for doc in docs)
     assert services["pihole"]["type"] == "LoadBalancer"
     assert {(p["port"], p["protocol"]) for p in services["pihole"]["ports"]} == {
         (53, "TCP"), (53, "UDP")
@@ -51,7 +53,7 @@ check(sys.argv[2], {"homelab/storage": "media"}, '/srv/media "test"', 2000, 200,
 
 web = list(yaml.safe_load_all(Path(sys.argv[3]).read_text()))
 ingresses = {doc["metadata"]["name"]: doc for doc in web if doc["kind"] == "Ingress"}
-assert set(ingresses) == {"jellyfin", "navidrome", "sabnzbd", "pihole"}
+assert set(ingresses) == {"jellyfin", "sabnzbd", "pihole"}
 for name, doc in ingresses.items():
     assert doc["spec"]["ingressClassName"] == "tailscale"
     assert doc["spec"]["tls"] == [{"hosts": [name]}]
@@ -59,7 +61,7 @@ for name, doc in ingresses.items():
     backend = doc["spec"]["defaultBackend"]["service"]
     assert backend == {
         "name": "pihole-web" if name == "pihole" else name,
-        "port": {"number": {"jellyfin": 8096, "navidrome": 4533, "sabnzbd": 8080, "pihole": 80}[name]},
+        "port": {"number": {"jellyfin": 8096, "sabnzbd": 8080, "pihole": 80}[name]},
     }
 pihole_web = next(doc for doc in web if doc["kind"] == "Service")
 assert pihole_web["metadata"]["namespace"] == "network"

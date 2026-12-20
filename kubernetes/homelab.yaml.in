@@ -122,78 +122,6 @@ spec:
     requests:
       storage: 5Gi
 ---
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: navidrome
-  namespace: media
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app: navidrome
-  template:
-    metadata:
-      labels:
-        app: navidrome
-    spec:
-      nodeSelector: @NODE_SELECTOR@
-      containers:
-        - name: navidrome
-          image: docker.io/deluan/navidrome:0.63.2
-          env:
-            - name: ND_MUSICFOLDER
-              value: /Jukebox
-            - name: ND_DATAFOLDER
-              value: /data
-            - name: ND_ENABLEINSIGHTSCOLLECTOR
-              value: "false"
-          ports:
-            - name: http
-              containerPort: 4533
-          volumeMounts:
-            - name: data
-              mountPath: /data
-            - name: music
-              mountPath: /Jukebox
-              readOnly: true
-          readinessProbe:
-            httpGet:
-              path: /ping
-              port: http
-            initialDelaySeconds: 10
-            periodSeconds: 10
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              memory: 1Gi
-      volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: navidrome-data
-        - name: music
-          hostPath:
-            path: @JUKEBOX_PATH@
-            type: Directory
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: navidrome
-  namespace: media
-spec:
-  type: ClusterIP
-  selector:
-    app: navidrome
-  ports:
-    - name: http
-      port: 4533
-      targetPort: http
----
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -308,7 +236,6 @@ data:
       <main>
         <h1>Homelab</h1>
         <a href="@JELLYFIN_URL@">Jellyfin <span>media</span></a>
-        <a href="@NAVIDROME_URL@">Navidrome <span>music</span></a>
         <a href="@SABNZBD_URL@">SABnzbd <span>usenet</span></a>
         <a href="@PIHOLE_URL@">Pi-hole <span>dns</span></a>
       </main>

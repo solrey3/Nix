@@ -18,21 +18,6 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: navidrome
-  namespace: media
-spec:
-  ingressClassName: tailscale
-  tls:
-    - hosts: [navidrome]
-  defaultBackend:
-    service:
-      name: navidrome
-      port:
-        number: 4533
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
   name: sabnzbd
   namespace: media
 spec:

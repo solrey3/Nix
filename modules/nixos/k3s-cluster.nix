@@ -54,7 +54,6 @@ in
       })
       {
         jellyfin = "";
-        navidrome = "";
         sabnzbd = "";
         pihole = "/admin/";
       };
@@ -158,14 +157,13 @@ in
             "@MEDIA_UID@"
             "@MEDIA_GID@"
             "@JELLYFIN_URL@"
-            "@NAVIDROME_URL@"
             "@SABNZBD_URL@"
             "@PIHOLE_URL@"
           ]
           ([ (builtins.toJSON cfg.workloadSelector) ]
             ++ map (share: builtins.toJSON "${nas.mountRoot}/${share}") [ "Jukebox" "Movies" "TV" "Sports" "Downloads" ]
             ++ [ (toString cfg.mediaUID) (toString cfg.mediaGID) ]
-            ++ map lib.escapeXML [ cfg.serviceURLs.jellyfin cfg.serviceURLs.navidrome cfg.serviceURLs.sabnzbd cfg.serviceURLs.pihole ])
+            ++ map lib.escapeXML [ cfg.serviceURLs.jellyfin cfg.serviceURLs.sabnzbd cfg.serviceURLs.pihole ])
           (builtins.readFile ../../kubernetes/homelab.yaml.in));
         tailscale-operator.source = ../../kubernetes/tailscale-operator.yaml;
         tailnet-web.source = ../../kubernetes/tailnet-web.yaml;
