@@ -25,6 +25,7 @@ let
   };
   artifacts = import ../../pkgs/agent0/native.nix {
     inherit researchEnabled githubEnabled;
+    reviewedControlReply = cfg.reviewedControlReply;
     pkgs = agent0Pkgs;
     coordinationEnabled = cfg.coordination;
     fleetInventoryEnabled = cfg.inventory;
@@ -110,6 +111,7 @@ in {
     researchNamespaceDraft = lib.mkEnableOption "the inert research namespace review bundle (no runtime wiring)";
     publicReference = mode "Pinned public reference: off, socket-only canary, or fresh native chats";
     repositoryMetadata = mode "Read-only repository metadata: off, socket-only canary, or fresh native chats";
+    reviewedControlReply = lib.mkEnableOption "require one private root-owned control reply receipt before native startup";
     startAtBoot = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -158,6 +160,11 @@ in {
     systemd.services.agent0-owner = lib.mkIf cfg.owner { restartIfChanged = false; };
     systemd.services.agent0 = {
       restartIfChanged = false;
+      # A switch reasserts multi-user.target even when restartIfChanged is false.
+      # Skip automatic start of a stopped controller until the cold transaction
+      # has committed. The controller also validates the file and its binding.
+      unitConfig.ConditionPathExists = lib.mkIf cfg.reviewedControlReply
+        "/var/lib/agent0-recovery/telegram-control-v2.sha256";
       description = lib.mkForce "Agent0 native primary agent (isolated workspace; external delegates OFF)";
       wantedBy = lib.mkForce (lib.optional cfg.startAtBoot "multi-user.target");
       # Agent0 and OG are independent operators. Do not pull in or wait for OG.
