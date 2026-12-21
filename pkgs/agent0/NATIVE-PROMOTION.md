@@ -22,7 +22,13 @@ bundle or their closures to public Git, CI artifacts or binary caches.
   - Stopping the bot mid-turn parks it in HOLD.
   - Restarting the worker also restarts the bot.
   - A new pin takes effect through Agent0's own idle-gated activation, or at the next
-    boot.
+    boot. This does not prevent starting a stopped dependency of an active target.
+- **Private receipt.** With `reviewedControlReply` enabled, the bot additionally
+  requires a local operator receipt. The unit condition prevents a switch from
+  launching the stopped controller before the receipt exists. The launcher
+  independently validates it. The file is not part of this flake or the store.
+  Never manufacture one to make a switch succeed. Preserve it across compatible
+  releases; an earlier launcher may refuse the retained history.
 - **Boot.** `startAtBoot` adds the bot to `multi-user.target`. The bot pulls in its
   worker socket and service.
 - **Legacy parts unused.** Native mode does not use the legacy launcher, its

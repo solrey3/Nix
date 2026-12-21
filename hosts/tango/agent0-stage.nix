@@ -9,6 +9,7 @@
     coordination = true;
     inventory = true;
     startAtBoot = true;
+    reviewedControlReply = true;
     # Owner decision (2026-12-14): budchris permissions, only through the
     # owner's own whitelist.
     owner = true;
