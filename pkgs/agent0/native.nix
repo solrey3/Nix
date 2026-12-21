@@ -1,6 +1,7 @@
 # Proposed immutable native package only; no build/login/start at evaluation.
 # Private app source remains outside this public Git repository.
-{ pkgs, coordinationEnabled ? true, fleetInventoryEnabled ? true, ownerEnabled ? false }:
+{ pkgs, coordinationEnabled ? true, fleetInventoryEnabled ? true, ownerEnabled ? false,
+  githubEnabled ? false, researchEnabled ? false }:
 let
   source = import ./native-source.nix;
   runtimeLock = builtins.fromJSON (builtins.readFile (source + "/deploy/flake.lock"));
@@ -10,16 +11,16 @@ let
   };
   runtimePkgs = import runtimeNixpkgs.outPath { system = pkgs.stdenv.hostPlatform.system; };
   durableArtifact = import (source + "/deploy/pi-durable-package.nix") { pkgs = runtimePkgs; };
-  launcher = import (source + "/deploy/native-launcher.nix") {
+  launcher = import (source + "/deploy/native-launcher.nix") ({
     inherit pkgs durableArtifact coordinationEnabled fleetInventoryEnabled ownerEnabled;
     # fileset.root needs a filesystem path, not a contextual store string.
     # Discard context ONLY for this path view; exported source and manifest /
     # profile references retain the checked string and canonical dependency.
     source = /. + builtins.unsafeDiscardStringContext source;
     toolWorkerEnabled = true;
-    githubEnabled = false;
+    inherit githubEnabled;
     # No OG or other external assignment adapter is configured.
-  };
+  } // pkgs.lib.optionalAttrs researchEnabled { inherit researchEnabled; });
 in
 assert pkgs.nodejs_24.version == "24.21.0";
 assert runtimePin.rev == "7fd4004d0511991fff3a0524856a9be09e28c5f0";

@@ -13,13 +13,48 @@ let
     config.allowUnfree = true;
   };
   toolWorker = source + "/deploy/tool-worker.nix";
+  hasAccessServices = builtins.pathExists (source + "/deploy/access-services.nix");
+  researchEnabled = cfg.publicReference == "native";
+  githubEnabled = cfg.repositoryMetadata == "native";
+  exposed = lib.optional researchEnabled "agent0-research" ++ lib.optional githubEnabled "agent0-github";
+  ingress = map (name: "${name}.socket") exposed;
+  mode = description: lib.mkOption {
+    type = lib.types.enum [ "off" "canary" "native" ];
+    default = "off";
+    inherit description;
+  };
   artifacts = import ../../pkgs/agent0/native.nix {
+    inherit researchEnabled githubEnabled;
     pkgs = agent0Pkgs;
     coordinationEnabled = cfg.coordination;
     fleetInventoryEnabled = cfg.inventory;
     ownerEnabled = cfg.owner;
   };
-  unitNames = [ "agent0.service" "agent0-tools.service" "agent0-tools.socket" ];
+  # Optional package-only qualification target. Never imported into a service
+  # PATH or placed in the system closure by this option.
+  qualification = import (source + "/deploy/specialist-tools.nix") {
+    pkgs = agent0Pkgs;
+    fleetPkgs = pkgs;
+  };
+  networkProfileNames = [
+    "web"
+    "github"
+    "browser"
+    "fleet"
+    "credentials"
+    "aws"
+    "azure"
+    "gcloud"
+    "oracle"
+    "digitalocean"
+  ];
+  networkProfileRefs = lib.genAttrs networkProfileNames (
+    name: map (package: toString (lib.getBin package)) qualification.profiles.${name}
+  );
+  accessUnits = lib.optionals (cfg.publicReference != "off") [ "agent0-research" "agent0-research-dns" "agent0-research-https" ]
+    ++ lib.optional (cfg.repositoryMetadata != "off") "agent0-github";
+  unitNames = [ "agent0.service" "agent0-tools.service" "agent0-tools.socket" ]
+    ++ lib.concatMap (name: [ "${name}.socket" "${name}@.service" ]) accessUnits;
   unitFiles = map (name: { inherit name; file = pkgs.writeText name config.systemd.units.${name}.text; }) unitNames;
   manifest = pkgs.writeText "agent0-native-bundle.json" (builtins.toJSON {
     schema = 1;
@@ -31,7 +66,8 @@ let
     runtimeRoot = config.services.agent0Tooling.runtimeRoot;
     inherit unitNames;
     externalDelegation = false;
-    github = false;
+    github = githubEnabled;
+    research = researchEnabled;
     serviceIdentityVerified = false;
     realOwnerChatToolsVerified = false;
     privacy = "Contains private application code: never upload this bundle/closure to public Git or binary caches.";
@@ -52,7 +88,11 @@ in {
     })
     (lib.setDefaultModuleLocation toolWorker
       ({ config, lib, ... }@args: import toolWorker (args // { pkgs = agent0Pkgs; })))
-  ];
+  ] ++ lib.optional hasAccessServices (import (source + "/deploy/access-services.nix") {
+    pkgs = agent0Pkgs;
+    research = cfg.enable && cfg.publicReference != "off";
+    github = cfg.enable && cfg.repositoryMetadata != "off";
+  });
   options.services.agent0.native = {
     enable = lib.mkEnableOption "reviewed native Agent0 with isolated workspace tools";
     coordination = lib.mkOption { type = lib.types.bool; default = true; };
@@ -66,6 +106,10 @@ in {
       default = false;
       description = "Owner bridge: Agent0 acts as the owner's account only for entries the owner whitelists (default deny).";
     };
+    networkToolQualification = lib.mkEnableOption "standalone Agent0 network tool and one-shot research packages (requires reviewed private source; no service or tool registration)";
+    researchNamespaceDraft = lib.mkEnableOption "the inert research namespace review bundle (no runtime wiring)";
+    publicReference = mode "Pinned public reference: off, socket-only canary, or fresh native chats";
+    repositoryMetadata = mode "Read-only repository metadata: off, socket-only canary, or fresh native chats";
     startAtBoot = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -74,6 +118,8 @@ in {
   };
   config = lib.mkIf cfg.enable {
     assertions = [
+      { assertion = accessUnits == [ ] || hasAccessServices;
+        message = "Agent0 access requires the reviewed service source and separately staged namespaces."; }
       { assertion = config.networking.hostName == "tango" && config.services.agent0.enable;
         message = "Native Agent0 promotion is Tango-only and requires the existing bot identity/unit."; }
     ];
@@ -81,7 +127,18 @@ in {
     # not depend on an ad-hoc GC root.
     system.extraDependencies = [ source ];
     # Package-only qualification target; not part of the system toplevel.
-    system.build.agent0NativeBundle = bundle;
+    # system.build is lazy: omit the key itself when disabled, rather than
+    # leaving a key whose value fails when a caller tries to inspect it.
+    system.build = { agent0NativeBundle = bundle; } // lib.optionalAttrs cfg.networkToolQualification {
+      agent0ResearchOnce = import (source + "/deploy/research-once.nix") { pkgs = agent0Pkgs; };
+      agent0ResearchSupervisorOffline = import (source + "/deploy/research-supervisor.nix") { pkgs = agent0Pkgs; };
+      agent0ResearchEgressFixtures = import (source + "/deploy/research-egress-fixtures.nix") { pkgs = agent0Pkgs; };
+      agent0NetworkToolProfiles = pkgs.writeText "agent0-network-tool-profiles.json" (
+        builtins.toJSON networkProfileRefs
+      );
+    } // lib.optionalAttrs cfg.researchNamespaceDraft {
+      agent0ResearchNamespaceDraft = import (source + "/deploy/research-namespace-draft.nix") { pkgs = agent0Pkgs; };
+    };
     # No change to chat routing or to the owner whitelist.
     services.agent0News = {
       enable = true;
@@ -90,7 +147,7 @@ in {
     };
     services.agent0Tooling = {
       enable = true;
-      github.enable = lib.mkForce false; # No credential/read API route yet.
+      github.enable = lib.mkForce false; # Never enable the legacy long-running gh worker.
       owner.enable = cfg.owner;
     };
     # A switch must never stop the bot mid-turn: a busy stop parks it in HOLD.
@@ -104,9 +161,9 @@ in {
       description = lib.mkForce "Agent0 native primary agent (isolated workspace; external delegates OFF)";
       wantedBy = lib.mkForce (lib.optional cfg.startAtBoot "multi-user.target");
       # Agent0 and OG are independent operators. Do not pull in or wait for OG.
-      requires = lib.mkForce ([ "agent0-tools.socket" "agent0-tools.service" ]
+      requires = lib.mkForce ([ "agent0-tools.socket" "agent0-tools.service" ] ++ ingress
         ++ lib.optionals cfg.owner [ "agent0-owner.socket" "agent0-owner.service" ]);
-      after = lib.mkForce ([ "network-online.target" "agent0-tools.socket" "agent0-tools.service" ]
+      after = lib.mkForce ([ "network-online.target" "agent0-tools.socket" "agent0-tools.service" ] ++ ingress
         ++ lib.optionals cfg.owner [ "agent0-owner.socket" "agent0-owner.service" ]);
       # The old Pi CLI preStart/settings initialization is not native auth or
       # startup qualification and must not rewrite existing settings here.
@@ -120,7 +177,7 @@ in {
           "-/run/systemd/resolve/stub-resolv.conf"
           "-/run/systemd/resolve/resolv.conf"
           "-/run/og-agent0" "/run/agent0-tools"
-        ] ++ lib.optional cfg.owner "/run/agent0-owner");
+        ] ++ lib.optional cfg.owner "/run/agent0-owner" ++ map (name: "/run/${name}") exposed);
       };
     };
   };
