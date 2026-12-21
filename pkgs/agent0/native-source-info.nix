@@ -1,7 +1,7 @@
 # Metadata only. Private application code is never vendored/fetched publicly.
 {
-  revision = "2f532820c7df09193556d4ce339784c014e66575";
-  path = /nix/store/9dldl58ncnfkbksy1a89s7mmml3w8nk5-agent0-private-source-2f532820;
-  name = "agent0-private-source-2f532820";
-  narHash = "sha256-nHta6yghWx46BuflsKyinQxdWdxJMyRJP+AaYeJbSkE=";
+  revision = "30550a857a1de6993c99e9240acbb3631cd1bb52";
+  path = /nix/store/kfwa917579yjpzrqr98rrgnrfm5czhfg-agent0-private-source-30550a85;
+  name = "agent0-private-source-30550a85";
+  narHash = "sha256-ZPrdsprrPKuo3mvT0iMrtQAndYnxFnjiAQj2s+x47Ug=";
 }
