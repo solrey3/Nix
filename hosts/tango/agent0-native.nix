@@ -19,6 +19,27 @@ let
     fleetInventoryEnabled = cfg.inventory;
     ownerEnabled = cfg.owner;
   };
+  # Optional package-only qualification target. Never imported into a service
+  # PATH or placed in the system closure by this option.
+  qualification = import (source + "/deploy/specialist-tools.nix") {
+    pkgs = agent0Pkgs;
+    fleetPkgs = pkgs;
+  };
+  networkProfileNames = [
+    "web"
+    "github"
+    "browser"
+    "fleet"
+    "credentials"
+    "aws"
+    "azure"
+    "gcloud"
+    "oracle"
+    "digitalocean"
+  ];
+  networkProfileRefs = lib.genAttrs networkProfileNames (
+    name: map (package: toString (lib.getBin package)) qualification.profiles.${name}
+  );
   unitNames = [ "agent0.service" "agent0-tools.service" "agent0-tools.socket" ];
   unitFiles = map (name: { inherit name; file = pkgs.writeText name config.systemd.units.${name}.text; }) unitNames;
   manifest = pkgs.writeText "agent0-native-bundle.json" (builtins.toJSON {
@@ -66,6 +87,8 @@ in {
       default = false;
       description = "Owner bridge: Agent0 acts as the owner's account only for entries the owner whitelists (default deny).";
     };
+    networkToolQualification = lib.mkEnableOption "standalone Agent0 network tool and one-shot research packages (requires reviewed private source; no service or tool registration)";
+    researchNamespaceDraft = lib.mkEnableOption "the inert research namespace review bundle (no runtime wiring)";
     startAtBoot = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -81,7 +104,18 @@ in {
     # not depend on an ad-hoc GC root.
     system.extraDependencies = [ source ];
     # Package-only qualification target; not part of the system toplevel.
-    system.build.agent0NativeBundle = bundle;
+    # system.build is lazy: omit the key itself when disabled, rather than
+    # leaving a key whose value fails when a caller tries to inspect it.
+    system.build = { agent0NativeBundle = bundle; } // lib.optionalAttrs cfg.networkToolQualification {
+      agent0ResearchOnce = import (source + "/deploy/research-once.nix") { pkgs = agent0Pkgs; };
+      agent0ResearchSupervisorOffline = import (source + "/deploy/research-supervisor.nix") { pkgs = agent0Pkgs; };
+      agent0ResearchEgressFixtures = import (source + "/deploy/research-egress-fixtures.nix") { pkgs = agent0Pkgs; };
+      agent0NetworkToolProfiles = pkgs.writeText "agent0-network-tool-profiles.json" (
+        builtins.toJSON networkProfileRefs
+      );
+    } // lib.optionalAttrs cfg.researchNamespaceDraft {
+      agent0ResearchNamespaceDraft = import (source + "/deploy/research-namespace-draft.nix") { pkgs = agent0Pkgs; };
+    };
     # No change to chat routing or to the owner whitelist.
     services.agent0News = {
       enable = true;
