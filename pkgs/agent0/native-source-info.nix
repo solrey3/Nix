@@ -1,7 +1,14 @@
 # Metadata only. Private application code is never vendored/fetched publicly.
 {
-  revision = "4d2ea0832366bfe4537ccaf40eab18a470db9436";
-  path = /nix/store/fgmirmgrzyxxa0v96ky0f500c0b6cz1j-agent0-private-source-4d2ea083;
-  name = "agent0-private-source-4d2ea083";
-  narHash = "sha256-X/d+1krhA/QAXz8qznRt0C0tx0dWYWZz8WxnDKfFlNM=";
+  revision = "ffdb78c5cb30fd0e1c5ede55afbf56d057a5695f";
+  path = /nix/store/w5fvr9l50cz93vxfxggxh9lp175nmfp0-agent0-private-source-ffdb78c5;
+  name = "agent0-private-source-ffdb78c5";
+  narHash = "sha256-tGT0z7mjEp9kVs5gK6nT1Vn+DNJuDbnXMIVYRPbv6As=";
+  # Keep the running generation's news payload and chat instructions unchanged.
+  preserved = {
+    revision = "292dece604ace59283d6282a6c1631eaae20d0ee";
+    path = /nix/store/yph2khygj94qj5v632f3y20d0kmjwsh0-agent0-private-source-292dece6;
+    name = "agent0-private-source-292dece6";
+    narHash = "sha256-thph4cMkvvEhH1/Z6jqZCDKjNtTHemPmjoBxYf5TgB4=";
+  };
 }
