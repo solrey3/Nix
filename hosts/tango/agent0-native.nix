@@ -9,7 +9,8 @@ let
   # Keep non-controller releases independent. No lookup of live system paths.
   preserved = pins ? preserved;
   previous = import ../../pkgs/agent0/checked-source.nix pins.preserved;
-  newsSource = if preserved then previous else source;
+  newsSource = if pins ? news then import ../../pkgs/agent0/checked-source.nix pins.news
+    else if preserved then previous else source;
   # The same qualified package set as hosts/tango/agent0.nix, so the launcher
   # and worker stay identical to the live-qualified build when the fleet's
   # nixpkgs moves.
@@ -130,7 +131,7 @@ in {
   config = lib.mkIf cfg.enable {
     assertions = [
       { assertion = !preserved || (cfg.reviewedControlReply && accessUnits == [ ]);
-        message = "The controller-only release requires its receipt and no access services."; }
+        message = "The preserved-instructions profile requires its receipt and no access services."; }
       { assertion = accessUnits == [ ] || hasAccessServices;
         message = "Agent0 access requires the reviewed service source and separately staged namespaces."; }
       { assertion = config.networking.hostName == "tango" && config.services.agent0.enable;
@@ -138,7 +139,8 @@ in {
     ];
     # Keep the private source NAR in the system closure so boot and rebuilds do
     # not depend on an ad-hoc GC root.
-    system.extraDependencies = [ source ] ++ lib.optional preserved previous;
+    system.extraDependencies = [ source ] ++ lib.optional preserved previous
+      ++ lib.optional (pins ? news) newsSource;
     # Package-only qualification target; not part of the system toplevel.
     # system.build is lazy: omit the key itself when disabled, rather than
     # leaving a key whose value fails when a caller tries to inspect it.

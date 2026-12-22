@@ -10,13 +10,22 @@ bundle or their closures to public Git, CI artifacts or binary caches.
 - **Pinned source.** It must already be in the local Nix store of the host that
   evaluates tango, which is tango itself. There is no fetcher, so a missing or
   different NAR fails evaluation.
-- **Controller-only release.** A `preserved` pin keeps the installed news
-  module, its payload and the four chat instruction files at their reviewed
-  version. Both NARs must be staged locally, are retained by the system and
-  appear in the private schema-2 bundle manifest. Neither can be substituted
-  for the other. This profile requires the receipt and disables access modes.
-  Remove the secondary pin only when separately promoting the new instructions
-  and news with a compatible controller. That returns to single-source wiring.
+- **Preserved instructions.** The `preserved` pin keeps the four chat
+  instruction files at their reviewed version. Both controller inputs must
+  be staged locally and appear in the private schema-2 bundle manifest.
+  This profile requires the receipt and disables access modes. Do not remove
+  `preserved` as part of a news update.
+- **News only.** The optional `news` pin selects a separate checked module and
+  payload for both news oneshots. Stage the private Git archive of the news
+  skill directory, news module, native editor imports and model policy at the
+  indicated revision. The system retains this NAR separately from the native
+  bundle. A missing or mismatched staged NAR fails evaluation. Without a
+  `news` pin the previous behavior applies: use `preserved` if present, else
+  the primary source. Compare both oneshots, the unchanged timer, archive
+  helper and controller against the reviewed base. Never combine a pending
+  controller transition with a news activation. Roll back news by restoring
+  only its reviewed inputs, never by downgrading the controller or replaying
+  a dispatch.
 - **Impure evaluation.** `nixosConfigurations.tango` needs `--impure`, as it already
   does for `og-cr.nix`.
 - **Package set.** `nixpkgs-agent0` supplies the launcher's and the worker's packages,
