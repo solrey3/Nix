@@ -1,7 +1,8 @@
 # Proposed immutable native package only; no build/login/start at evaluation.
 # Private app source remains outside this public Git repository.
 { pkgs, coordinationEnabled ? true, fleetInventoryEnabled ? true, ownerEnabled ? false,
-  githubEnabled ? false, researchEnabled ? false, reviewedControlReply ? false }:
+  githubEnabled ? false, researchEnabled ? false, reviewedControlReply ? false,
+  preservedInstructionsFrom ? null }:
 let
   source = import ./native-source.nix;
   runtimeLock = builtins.fromJSON (builtins.readFile (source + "/deploy/flake.lock"));
@@ -21,7 +22,8 @@ let
     inherit githubEnabled;
     # No OG or other external assignment adapter is configured.
   } // pkgs.lib.optionalAttrs researchEnabled { inherit researchEnabled; }
-    // pkgs.lib.optionalAttrs reviewedControlReply { inherit reviewedControlReply; });
+    // pkgs.lib.optionalAttrs reviewedControlReply { inherit reviewedControlReply; }
+    // pkgs.lib.optionalAttrs (preservedInstructionsFrom != null) { inherit preservedInstructionsFrom; });
 in
 assert pkgs.nodejs_24.version == "24.21.0";
 assert runtimePin.rev == "7fd4004d0511991fff3a0524856a9be09e28c5f0";

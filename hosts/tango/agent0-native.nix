@@ -5,6 +5,11 @@
 let
   cfg = config.services.agent0.native;
   source = import ../../pkgs/agent0/native-source.nix;
+  pins = import ../../pkgs/agent0/native-source-info.nix;
+  # Keep non-controller releases independent. No lookup of live system paths.
+  preserved = pins ? preserved;
+  previous = import ../../pkgs/agent0/checked-source.nix pins.preserved;
+  newsSource = if preserved then previous else source;
   # The same qualified package set as hosts/tango/agent0.nix, so the launcher
   # and worker stay identical to the live-qualified build when the fleet's
   # nixpkgs moves.
@@ -19,13 +24,14 @@ let
   exposed = lib.optional researchEnabled "agent0-research" ++ lib.optional githubEnabled "agent0-github";
   ingress = map (name: "${name}.socket") exposed;
   mode = description: lib.mkOption {
-    type = lib.types.enum [ "off" "canary" "native" ];
+    type = lib.types.enum ([ "off" ] ++ lib.optionals (!preserved) [ "canary" "native" ]);
     default = "off";
     inherit description;
   };
   artifacts = import ../../pkgs/agent0/native.nix {
     inherit researchEnabled githubEnabled;
     reviewedControlReply = cfg.reviewedControlReply;
+    preservedInstructionsFrom = if preserved then previous else null;
     pkgs = agent0Pkgs;
     coordinationEnabled = cfg.coordination;
     fleetInventoryEnabled = cfg.inventory;
@@ -57,8 +63,8 @@ let
   unitNames = [ "agent0.service" "agent0-tools.service" "agent0-tools.socket" ]
     ++ lib.concatMap (name: [ "${name}.socket" "${name}@.service" ]) accessUnits;
   unitFiles = map (name: { inherit name; file = pkgs.writeText name config.systemd.units.${name}.text; }) unitNames;
-  manifest = pkgs.writeText "agent0-native-bundle.json" (builtins.toJSON {
-    schema = 1;
+  manifest = pkgs.writeText "agent0-native-bundle.json" (builtins.toJSON ({
+    schema = if preserved then 2 else 1;
     privateSource = "${source}";
     sourceRevision = artifacts.sourceRevision;
     fleetSourceInventory = cfg.inventory;
@@ -72,7 +78,10 @@ let
     serviceIdentityVerified = false;
     realOwnerChatToolsVerified = false;
     privacy = "Contains private application code: never upload this bundle/closure to public Git or binary caches.";
-  });
+  } // lib.optionalAttrs preserved {
+    preservedSource = "${previous}";
+    preservedRevision = pins.preserved.revision;
+  }));
   bundle = pkgs.runCommand "agent0-native-leader-bundle" { preferLocalBuild = true; allowSubstitutes = false; } ''
     mkdir -p "$out/units"
     ${lib.concatMapStringsSep "\n" (u: "cp ${u.file} \"$out/units/${u.name}\"") unitFiles}
@@ -82,10 +91,10 @@ in {
   # The worker module comes from the private source and is evaluated with the
   # qualified package set, not the fleet's.
   imports = [
-    (import (source + "/deploy/news-correspondent.nix") {
+    (import (newsSource + "/deploy/news-correspondent.nix") {
       pkgs = agent0Pkgs;
       inherit (artifacts) durableArtifact;
-      source = /. + builtins.unsafeDiscardStringContext source;
+      source = /. + builtins.unsafeDiscardStringContext newsSource;
     })
     (lib.setDefaultModuleLocation toolWorker
       ({ config, lib, ... }@args: import toolWorker (args // { pkgs = agent0Pkgs; })))
@@ -120,6 +129,8 @@ in {
   };
   config = lib.mkIf cfg.enable {
     assertions = [
+      { assertion = !preserved || (cfg.reviewedControlReply && accessUnits == [ ]);
+        message = "The controller-only release requires its receipt and no access services."; }
       { assertion = accessUnits == [ ] || hasAccessServices;
         message = "Agent0 access requires the reviewed service source and separately staged namespaces."; }
       { assertion = config.networking.hostName == "tango" && config.services.agent0.enable;
@@ -127,7 +138,7 @@ in {
     ];
     # Keep the private source NAR in the system closure so boot and rebuilds do
     # not depend on an ad-hoc GC root.
-    system.extraDependencies = [ source ];
+    system.extraDependencies = [ source ] ++ lib.optional preserved previous;
     # Package-only qualification target; not part of the system toplevel.
     # system.build is lazy: omit the key itself when disabled, rather than
     # leaving a key whose value fails when a caller tries to inspect it.

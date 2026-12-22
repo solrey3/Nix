@@ -10,6 +10,13 @@ bundle or their closures to public Git, CI artifacts or binary caches.
 - **Pinned source.** It must already be in the local Nix store of the host that
   evaluates tango, which is tango itself. There is no fetcher, so a missing or
   different NAR fails evaluation.
+- **Controller-only release.** A `preserved` pin keeps the installed news
+  module, its payload and the four chat instruction files at their reviewed
+  version. Both NARs must be staged locally, are retained by the system and
+  appear in the private schema-2 bundle manifest. Neither can be substituted
+  for the other. This profile requires the receipt and disables access modes.
+  Remove the secondary pin only when separately promoting the new instructions
+  and news with a compatible controller. That returns to single-source wiring.
 - **Impure evaluation.** `nixosConfigurations.tango` needs `--impure`, as it already
   does for `og-cr.nix`.
 - **Package set.** `nixpkgs-agent0` supplies the launcher's and the worker's packages,
@@ -28,7 +35,12 @@ bundle or their closures to public Git, CI artifacts or binary caches.
   launching the stopped controller before the receipt exists. The launcher
   independently validates it. The file is not part of this flake or the store.
   Never manufacture one to make a switch succeed. Preserve it across compatible
-  releases; an earlier launcher may refuse the retained history.
+  releases; an earlier launcher may refuse the retained history. The condition
+  checks existence, not authenticity or format compatibility. A volatile
+  override can mask the pinned startup path until reboot. Before boot selection,
+  require independent verification of the protected persistent decision, an
+  idle clean shutdown plan, and the exact unit and launcher for the next boot.
+  A package build or a running process under an override proves none of these.
 - **Boot.** `startAtBoot` adds the bot to `multi-user.target`. The bot pulls in its
   worker socket and service.
 - **Legacy parts unused.** Native mode does not use the legacy launcher, its
@@ -40,5 +52,7 @@ bundle or their closures to public Git, CI artifacts or binary caches.
 
 - **Pin.** Move `native-source-info.nix` only to a reviewed, qualified revision, and
   stage its NAR on tango first.
-- **Rollback.** Generations from before this change start the legacy bot at boot. Do
-  not boot or roll back to one of them without first reviewing Agent0's state.
+- **Rollback.** Keep the previous generation. A previous launcher may reject
+  the retained history or receipt format. Without a verified compatible
+  controller, keep the bot stopped for review rather than automatically starting
+  an older one. Do not rewind mutable state to fit a generation.
