@@ -46,7 +46,6 @@ in
       # independent applications; the Omarchy shell and application bundle are
       # deliberately not included.
       aether
-      cliamp
       desktopKeyringCheck
       dua
       imv
