@@ -41,7 +41,6 @@ Groups are tabbed containers; their tabs appear above the grouped window.
 | `Super + Shift + F` | Open the home directory |
 | `Super + Shift + O` | Open Obsidian |
 | `Super + Ctrl + S` | Open LocalSend |
-| `Super + Shift + Alt + M` | Open cliamp in Ghostty |
 | `Super + Ctrl + U` | Open dua in Ghostty |
 | `Super + Shift + R` | Toggle Quickshell on or off |
 | `Super + Shift + T` | Toggle the Tokyo Night light/dark theme |

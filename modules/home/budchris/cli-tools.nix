@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, inputs, lib, pkgs, ... }:
 
 let
   tcpEndpoint = builtins.match "([^:]+):([0-9]+)" config.custom.mpdAddress;
@@ -32,7 +32,8 @@ in
     # Command line tools
     curl
     wget
-    yt-dlp
+    # YouTube changes break old releases; track the newer nixpkgs pin.
+    inputs.nixpkgs-t3code.legacyPackages.${pkgs.stdenv.hostPlatform.system}.yt-dlp
     ffmpeg
     jq
     just
