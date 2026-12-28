@@ -3,7 +3,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # Update T3 Code independently of the fleet's nixpkgs pin.
+    # Update T3 Code and yt-dlp independently of the fleet's nixpkgs pin.
     nixpkgs-t3code.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Agent0 is qualified against this revision's claude-code, pi and nodejs_24
     # (pkgs/agent0 asserts their versions); bump only with a requalification.
