@@ -6,10 +6,10 @@
   narHash = "sha256-/bxVF7A2lB6zqmK0RyNb3QWCN9vWyZLU9n78iGZAflE=";
   # Independently staged news fileset. Never substitute this for the controller.
   news = {
-    revision = "7e0b27d4dede1f33c08817cc05d419b4f8903b8b";
-    path = /nix/store/dpibgl56wkyjnzw33j52m16giygy369i-agent0-news-source-7e0b27d4;
-    name = "agent0-news-source-7e0b27d4";
-    narHash = "sha256-nzsRPhoHt7wZt/UBEdRxaR6Mmd1O6zFTYaif++WclC0=";
+    revision = "f75e0913556b6b0c5d84f5b99895c5b0e3303585";
+    path = /nix/store/nks5557kn5wmcv1d1mq5hrrdq6x4d9ms-agent0-news-source-f75e0913;
+    name = "agent0-news-source-f75e0913";
+    narHash = "sha256-i0iyNKRVkmsLb6ZkI5Lx1qdfei0u1SGaGpucZsW5OZM=";
   };
   # Keep the four installed chat instructions unchanged.
   preserved = {
