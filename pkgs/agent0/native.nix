@@ -2,7 +2,7 @@
 # Private app source remains outside this public Git repository.
 { pkgs, coordinationEnabled ? true, fleetInventoryEnabled ? true, ownerEnabled ? false,
   githubEnabled ? false, researchEnabled ? false, reviewedControlReply ? false,
-  preservedInstructionsFrom ? null }:
+  preservedInstructionsFrom ? null, telegramLookupsEnabled ? false }:
 let
   source = import ./native-source.nix;
   runtimeLock = builtins.fromJSON (builtins.readFile (source + "/deploy/flake.lock"));
@@ -23,6 +23,7 @@ let
     # No OG or other external assignment adapter is configured.
   } // pkgs.lib.optionalAttrs researchEnabled { inherit researchEnabled; }
     // pkgs.lib.optionalAttrs reviewedControlReply { inherit reviewedControlReply; }
+    // pkgs.lib.optionalAttrs telegramLookupsEnabled { inherit telegramLookupsEnabled; }
     // pkgs.lib.optionalAttrs (preservedInstructionsFrom != null) { inherit preservedInstructionsFrom; });
 in
 assert pkgs.nodejs_24.version == "24.21.0";

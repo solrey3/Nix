@@ -32,6 +32,7 @@ let
   artifacts = import ../../pkgs/agent0/native.nix {
     inherit researchEnabled githubEnabled;
     reviewedControlReply = cfg.reviewedControlReply;
+    telegramLookupsEnabled = cfg.telegramLookups;
     preservedInstructionsFrom = if preserved then previous else null;
     pkgs = agent0Pkgs;
     coordinationEnabled = cfg.coordination;
@@ -76,6 +77,7 @@ let
     externalDelegation = false;
     github = githubEnabled;
     research = researchEnabled;
+    telegramLookups = cfg.telegramLookups;
     serviceIdentityVerified = false;
     realOwnerChatToolsVerified = false;
     privacy = "Contains private application code: never upload this bundle/closure to public Git or binary caches.";
@@ -121,6 +123,7 @@ in {
     researchNamespaceDraft = lib.mkEnableOption "the inert research namespace review bundle (no runtime wiring)";
     publicReference = mode "Pinned public reference: off, socket-only canary, or fresh native chats";
     repositoryMetadata = mode "Read-only repository metadata: off, socket-only canary, or fresh native chats";
+    telegramLookups = lib.mkEnableOption "private Telegram shortcuts through the existing owner bridge, subject to exact approval";
     reviewedControlReply = lib.mkEnableOption "require one private root-owned control reply receipt before native startup";
     startAtBoot = lib.mkOption {
       type = lib.types.bool;
@@ -130,6 +133,8 @@ in {
   };
   config = lib.mkIf cfg.enable {
     assertions = [
+      { assertion = !cfg.telegramLookups || (cfg.owner && cfg.reviewedControlReply);
+        message = "Telegram lookups require the owner bridge and control receipt."; }
       { assertion = !preserved || (cfg.reviewedControlReply && accessUnits == [ ]);
         message = "The preserved-instructions profile requires its receipt and no access services."; }
       { assertion = accessUnits == [ ] || hasAccessServices;
