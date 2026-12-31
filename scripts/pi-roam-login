@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run in a private terminal on Tango. Output is a single-use owner credential.
+set -euo pipefail
+
+ssh -T -o BatchMode=yes kilo '
+  set -eu
+  export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+  k() { kubectl -n pi-roam "$@"; }
+  k rollout status deployment/pi-roam --timeout=45s >&2
+  host=$(k get ingress pi-roam -o jsonpath="{.status.loadBalancer.ingress[0].hostname}")
+  test -n "$host" || { echo "No Tailscale hostname yet" >&2; exit 1; }
+  k exec deploy/pi-roam -c pi-roam -- pi-roam login --link --public-host "$host"
+' | awk '/^or through the proxy: https:\/\// { print $NF; found = 1 } END { exit !found }'

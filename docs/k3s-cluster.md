@@ -111,6 +111,12 @@ NodePort); do not forward these ports through the router to the internet.
 
 Point the router's LAN DNS setting at kilo's reserved address only after Pi-hole reports Ready. Keep a fallback/rescue DNS plan so a cluster outage does not lock you out of the network.
 
+## Pi Roam
+
+`kilo` runs [Pi Roam](pi-roam.md) at <https://pi-roam.tail32b131.ts.net/>.
+Use the private owner-link command in that guide to sign in. This is a separate
+workspace with its own local-path volume, not the Telegram agent or a host shell.
+
 ## Storage and availability notes
 
 The bundled workloads are a useful initial deployment, not fully HA storage. Their PVCs use k3s's local-path provisioner. Jellyfin, Navidrome, and Pi-hole are pinned to `kilo`; SABnzbd becomes tied to the node where its local-path volume is provisioned. Back up the application volumes under `/var/lib/rancher/k3s/storage` and the media source independently.

@@ -6,6 +6,8 @@ let
   isServer = cfg.role != "agent";
   nas = config.custom.fleet.nas;
   tailnetInterface = config.services.tailscale.interfaceName;
+  deployPiRoam = cfg.deployWorkloads && cfg.piRoam.enable;
+  piRoamImage = import ../../kubernetes/pi-roam/image.nix { inherit pkgs; };
 in
 {
   options.custom.k3sCluster = {
@@ -43,7 +45,7 @@ in
     tailnetDomain = lib.mkOption {
       type = lib.types.str;
       default = "tail32b131.ts.net";
-      description = "MagicDNS suffix used for private HTTPS dashboard links.";
+      description = "MagicDNS suffix used for private HTTPS links, Pi Roam's allowed host and SSH targets.";
     };
 
     serviceURLs = lib.mapAttrs
@@ -77,6 +79,15 @@ in
     };
 
     piAgent.enable = lib.mkEnableOption "the opt-in Pi Durable Telegram workload (requires a published digest and provisioned credentials)";
+
+    piRoam.enable = lib.mkEnableOption "the standalone Pi Roam server with private Tailscale HTTPS";
+
+    piRoam.sshHosts = lib.mkOption {
+      type = lib.types.addCheck (lib.types.listOf (lib.types.strMatching "[a-z]([a-z0-9-]{0,61}[a-z0-9])?"))
+        (hosts: lib.allUnique hosts && !(builtins.elem "pi-roam" hosts));
+      default = [ ];
+      description = "Short MagicDNS names to expose to Roam over TCP 22 via a dedicated Tailscale egress proxy.";
+    };
 
     deployWorkloads = lib.mkOption {
       type = lib.types.bool;
@@ -130,6 +141,8 @@ in
       '';
     };
 
+    system.build.piRoamImage = lib.mkIf deployPiRoam piRoamImage;
+
     services.k3s = {
       enable = true;
       role = if isServer then "server" else "agent";
@@ -145,6 +158,7 @@ in
         "--write-kubeconfig-mode=0640"
         "--write-kubeconfig-group=k3s"
       ];
+      images = lib.optional deployPiRoam piRoamImage;
       manifests = lib.mkIf cfg.deployWorkloads ({
         homelab.source = pkgs.writeText "homelab.yaml" (lib.replaceStrings
           [
@@ -167,6 +181,25 @@ in
           (builtins.readFile ../../kubernetes/homelab.yaml.in));
         tailscale-operator.source = ../../kubernetes/tailscale-operator.yaml;
         tailnet-web.source = ../../kubernetes/tailnet-web.yaml;
+      } // lib.optionalAttrs cfg.piRoam.enable {
+        pi-roam.source = pkgs.writeText "pi-roam.yaml" (lib.replaceStrings
+          [ "@NODE@" "@IMAGE@" "@PUBLIC_HOST@" ]
+          (map builtins.toJSON [
+            config.services.k3s.nodeName
+            "${piRoamImage.imageName}:${piRoamImage.imageTag}"
+            "pi-roam.${cfg.tailnetDomain}"
+          ])
+          (builtins.readFile ../../kubernetes/pi-roam/manifests.yaml.in));
+      } // lib.optionalAttrs (cfg.piRoam.enable && cfg.piRoam.sshHosts != [ ]) {
+        pi-roam-ssh.source = pkgs.writeText "pi-roam-ssh.yaml" (
+          builtins.readFile ../../kubernetes/pi-roam/ssh.yaml
+            + lib.concatMapStrings
+            (host: lib.replaceStrings
+              [ "@HOST@" "@FQDN@" ]
+              [ (builtins.toJSON host) (builtins.toJSON "${host}.${cfg.tailnetDomain}") ]
+              (builtins.readFile ../../kubernetes/pi-roam/ssh-service.yaml.in))
+            cfg.piRoam.sshHosts
+        );
       } // lib.optionalAttrs cfg.piAgent.enable {
         pi-agent.source = ../../kubernetes/pi-agent/manifests.yaml;
         pi-agent-rbac.source = ../../kubernetes/pi-agent/rbac.yaml;

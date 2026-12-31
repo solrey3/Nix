@@ -1,0 +1,177 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pi-roam
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pi-roam-isolation
+  namespace: pi-roam
+spec:
+  podSelector:
+    matchLabels: {app: pi-roam}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Only this Ingress's proxy may reach the cleartext HTTP/WebSocket port.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/managed: "true"
+              tailscale.com/parent-resource-type: ingress
+              tailscale.com/parent-resource-ns: pi-roam
+              tailscale.com/parent-resource: pi-roam
+      ports:
+        - {protocol: TCP, port: 8799}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # Model providers, package downloads and Git over public HTTPS only.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+      ports:
+        - {protocol: TCP, port: 443}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pi-roam-data
+  namespace: pi-roam
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pi-roam
+  namespace: pi-roam
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: pi-roam}
+  template:
+    metadata:
+      labels: {app: pi-roam}
+    spec:
+      # The image is preloaded on the node that owns the local-path volume.
+      nodeSelector:
+        kubernetes.io/hostname: @NODE@
+      hostname: pi-roam
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      # local-path provisions a world-writable volume root. Roam checks
+      # every config ancestor, so mount only a private, user-owned home.
+      initContainers:
+        - name: prepare-home
+          image: @IMAGE@
+          imagePullPolicy: Never
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              umask 077
+              test ! -L /volume/home
+              mkdir -p /volume/home
+              chmod 0700 /volume/home
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: data, mountPath: /volume}
+      containers:
+        - name: pi-roam
+          image: @IMAGE@
+          imagePullPolicy: Never
+          args: ["--host", "0.0.0.0", "--port", "8799", "--public-host", @PUBLIC_HOST@]
+          ports:
+            - name: http
+              containerPort: 8799
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: @PUBLIC_HOST@
+            timeoutSeconds: 5
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {cpu: "2", memory: 3Gi}
+          volumeMounts:
+            - {name: data, mountPath: /data/home, subPath: home}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pi-roam-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pi-roam
+  namespace: pi-roam
+spec:
+  type: ClusterIP
+  selector: {app: pi-roam}
+  ports:
+    - name: http
+      port: 8799
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pi-roam
+  namespace: pi-roam
+spec:
+  ingressClassName: tailscale
+  tls:
+    - hosts: [pi-roam]
+  defaultBackend:
+    service:
+      name: pi-roam
+      port:
+        number: 8799
