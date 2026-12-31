@@ -6,11 +6,13 @@ Desired endpoints (Tailscale connected, subject to tailnet access policy):
 - https://sabnzbd.tail32b131.ts.net
 - https://pihole.tail32b131.ts.net/admin/
 - https://pi-roam.tail32b131.ts.net/ ([separate manifest and owner sign-in](pi-roam.md))
+- https://morphy-us.tail32b131.ts.net/ ([static chess trainer, tailnet access only](../kubernetes/morphy-us/README.md))
 
 The Tailscale Kubernetes operator provisions one standalone ingress proxy per
 application and manages HTTPS certificates. No Funnel is enabled. TLS terminates
 at the proxy; proxy-to-application traffic stays HTTP inside the cluster.
-Application authentication remains enabled. Certificate hostnames appear in public
+Morphy-Us relies on tailnet policy, not an application login. Other applications
+retain their own authentication. Certificate hostnames appear in public
 certificate transparency logs, but the services are not publicly reachable.
 
 Jellyfin also accepts LAN HTTP on port `8096` for TVs and other clients without
@@ -51,7 +53,7 @@ Do not add a new blanket allow-all rule:
 }
 ```
 
-This allows tailnet members to access the four HTTPS endpoints. Replace the source
+This allows tailnet members to access the tagged HTTPS endpoints. Replace the source
 with a narrower user/group if desired. Grants are additive: existing broad access
 rules must be reviewed separately if you want to restrict particular tailnet users.
 Do not grant Funnel permissions for these proxies.
