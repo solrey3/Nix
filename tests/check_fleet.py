@@ -1,4 +1,9 @@
 """Validate both default and overridden generated Kubernetes manifests."""
+import errno
+import hashlib
+import json
+import os
+import signal
 import sys
 from pathlib import Path
 
@@ -161,3 +166,155 @@ check_roam_ssh(sys.argv[8], "tail32b131.ts.net", [
     "kilo", "oscar", "panza", "quebec", "steamdeck", "tango",
 ])
 check_roam_ssh(sys.argv[9], "test.ts.net", ["test-peer"])
+
+
+def check_agent_seccomp(path):
+    profile = json.loads(Path(path).read_text())
+    assert profile["defaultAction"] == "SCMP_ACT_ERRNO"
+    assert "SCMP_ARCH_X86_64" in profile["architectures"]
+    rules = profile["syscalls"]
+    allowed = [rule for rule in rules if rule["action"] == "SCMP_ACT_ALLOW"]
+    names = {name for rule in allowed for name in rule["names"]}
+    assert {"execve", "chroot", "seccomp"} <= names
+    assert names.isdisjoint({"clone3", "setns", "mount", "umount2", "bpf"})
+    assert any("clone3" in rule["names"] and rule["action"] == "SCMP_ACT_ERRNO"
+               and rule["errnoRet"] == errno.ENOSYS for rule in rules)
+
+    # No unfiltered clone/unshare or extra namespace combinations.
+    user, pid, net = os.CLONE_NEWUSER, os.CLONE_NEWPID, os.CLONE_NEWNET
+    namespaces = (user | pid | net | os.CLONE_NEWNS | os.CLONE_NEWIPC |
+                  os.CLONE_NEWUTS | os.CLONE_NEWCGROUP)
+    expected = {
+        ("clone", "SCMP_CMP_MASKED_EQ", namespaces, 0),  # ordinary forks and threads
+        ("unshare", "SCMP_CMP_EQ", user, 0),
+        ("clone", "SCMP_CMP_EQ", user | signal.SIGCHLD, 0),
+        ("clone", "SCMP_CMP_EQ", user | pid | net | signal.SIGCHLD, 0),
+        ("clone", "SCMP_CMP_EQ", pid | signal.SIGCHLD, 0),
+    }
+    actual = set()
+    for rule in allowed:
+        for name in {"clone", "unshare"}.intersection(rule["names"]):
+            arg, = rule["args"]
+            assert arg["index"] == 0
+            actual.add((name, arg["op"], arg["value"], arg.get("valueTwo", 0)))
+    assert actual == expected
+
+
+def check_agent(path, image_path):
+    docs = list(yaml.safe_load_all(Path(path).read_text()))
+    namespace, network, claim, runtime, deployment, access, web, ingress, vnc = docs
+    assert namespace["kind"] == "Namespace" and namespace["metadata"]["name"] == "t3-agent"
+    assert namespace["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "baseline"
+    assert all(d["metadata"]["namespace"] == "t3-agent" for d in docs[1:])
+    assert network["kind"] == "NetworkPolicy"
+    policy = network["spec"]
+    assert policy["podSelector"] == {} and policy["policyTypes"] == ["Ingress", "Egress"]
+    assert policy["ingress"] == []
+    dns, public = policy["egress"]
+    assert dns["to"] == [{
+        "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}},
+        "podSelector": {"matchLabels": {"k8s-app": "kube-dns"}},
+    }]
+    assert dns["ports"] == [{"protocol": proto, "port": 53} for proto in ("UDP", "TCP")]
+    peer, = public["to"]
+    assert peer["ipBlock"]["cidr"] == "0.0.0.0/0"
+    assert {"10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
+            "172.16.0.0/12", "192.168.0.0/16"} <= set(peer["ipBlock"]["except"])
+    assert public["ports"] == [{"protocol": "TCP", "port": p} for p in (443, 22)]
+
+    assert deployment["kind"] == "Deployment" and deployment["spec"]["replicas"] == 1
+    assert deployment["spec"]["strategy"]["type"] == "Recreate"
+    pod = deployment["spec"]["template"]["spec"]
+    assert pod["nodeSelector"] == {"kubernetes.io/hostname": "kilo"}
+    assert pod["hostUsers"] is False and not pod["automountServiceAccountToken"]
+    assert not any(pod.get(k) for k in ("hostNetwork", "hostPID", "hostIPC", "enableServiceLinks"))
+    sec = pod["securityContext"]
+    assert sec["runAsNonRoot"] and sec["runAsUser"] == sec["runAsGroup"] == sec["fsGroup"] == 1000
+    assert sec["seccompProfile"] == {"type": "RuntimeDefault"}
+    prepare, install = pod["initContainers"]
+    agent, screen = pod["containers"]
+    assert [prepare["name"], install["name"], agent["name"], screen["name"]] == ["prepare-home", "install", "agent", "screen"]
+    image = Path(image_path).read_text().strip()
+    for c in (prepare, install, agent, screen):
+        assert c["image"] == image and c["imagePullPolicy"] == "Never"
+        assert not c.get("envFrom") and not any("secretKeyRef" in e.get("valueFrom", {}) for e in c.get("env", []))
+        assert any(m["name"] == "vnc" for m in c["volumeMounts"]) == (c is screen)
+        ctx = c["securityContext"]
+        assert not ctx.get("privileged") and not ctx["capabilities"].get("add")
+        assert not any(p.get("hostPort") for p in c.get("ports", []))
+        assert ctx["allowPrivilegeEscalation"] == (c is agent)
+        assert ctx["readOnlyRootFilesystem"] == (c is not agent)
+        if c is not agent:
+            assert ctx["capabilities"]["drop"] == ["ALL"]
+            assert ctx.get("seccompProfile", sec["seccompProfile"]) == {"type": "RuntimeDefault"}
+    assert agent["securityContext"]["seccompProfile"] == {"type": "Localhost", "localhostProfile": "t3-agent.json"}
+    assert "NET_RAW" in agent["securityContext"]["capabilities"]["drop"]
+    volumes = {v["name"]: v for v in pod["volumes"]}
+    assert all("hostPath" not in v and "projected" not in v for v in volumes.values())
+    assert {name for name, v in volumes.items() if "secret" in v} == {"vnc"}
+    assert claim["kind"] == "PersistentVolumeClaim" and claim["spec"]["storageClassName"] == "local-path"
+    assert claim["spec"]["accessModes"] == ["ReadWriteOnce"] and claim["spec"]["resources"]["requests"]["storage"] == "50Gi"
+    assert volumes["home"]["persistentVolumeClaim"]["claimName"] == claim["metadata"]["name"] == "t3-agent-home"
+    assert volumes["shm"]["emptyDir"] == {"medium": "Memory", "sizeLimit": "1Gi"}
+    assert volumes["vnc"]["secret"]["secretName"] == "t3-agent-vnc"
+    mounts = {m["mountPath"]: m for m in agent["volumeMounts"]}
+    assert mounts["/home/agent"] == {"name": "home", "mountPath": "/home/agent", "subPath": "home"}
+    assert mounts["/dev/shm"]["name"] == "shm" and "emptyDir" in volumes[mounts["/tmp"]["name"]]
+    assert mounts["/tmp/.X11-unix"]["readOnly"]
+    assert mounts["/home/agent"] in install["volumeMounts"]
+    assert {"name": "vnc", "mountPath": "/run/vnc", "readOnly": True} in screen["volumeMounts"]
+    assert {m["name"] for m in screen["volumeMounts"]} == {"runtime", "screen-tmp", "x11", "vnc"}
+    assert runtime["kind"] == "ConfigMap" and volumes["runtime"]["configMap"]["name"] == runtime["metadata"]["name"]
+    scripts = runtime["data"]
+    data = json.dumps(scripts, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    checksum = deployment["spec"]["template"]["metadata"]["annotations"]["checksum/runtime"]
+    assert checksum == hashlib.sha256(data.encode()).hexdigest()
+    # Preserve the private address guard and keep startup links out of pod logs.
+    serve, = (line for line in scripts["agent.sh"].splitlines() if line.startswith("exec t3 serve "))
+    assert "--lan --port 3773" in serve and "--host" not in serve and "--tailscale" not in serve
+    assert serve.endswith(">/dev/null 2>&1")
+    assert '-listen "${POD_IP:?}"' in scripts["screen.sh"] and "-passwdfile /run/vnc/password" in scripts["screen.sh"]
+    assert any(e["name"] == "POD_IP" and e["valueFrom"]["fieldRef"]["fieldPath"] == "status.podIP"
+               for e in screen["env"])
+    assert "T3OS_DISPLAY=:99" in scripts["desktop"]
+    providers = json.loads(scripts["t3-settings.json"])["providerInstances"]
+    assert providers["pi"] == {"driver": "pi", "enabled": True}
+    assert providers["hermes"]["enabled"] and providers["hermes"]["driver"] == "acpRegistry"
+    assert providers["hermes"]["config"] == {
+        "source": "local", "commandPath": "/home/agent/.local/bin/hermes", "commandArgs": ["acp"],
+    }
+
+    labels = deployment["spec"]["template"]["metadata"]["labels"]
+    assert access["kind"] == "NetworkPolicy" and access["spec"]["policyTypes"] == ["Ingress"]
+    assert access["spec"]["podSelector"] == {"matchLabels": labels}
+    http_rule, vnc_rule = access["spec"]["ingress"]
+    for rule, service, container, parent, name, target, port in (
+        (http_rule, web, agent, "ingress", "t3-agent", "http", 3773),
+        (vnc_rule, vnc, screen, "svc", "t3-agent-vnc", "vnc", 5999),
+    ):
+        assert rule["from"] == [{
+            "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "tailscale"}},
+            "podSelector": {"matchLabels": {
+                "tailscale.com/managed": "true", "tailscale.com/parent-resource-ns": "t3-agent",
+                "tailscale.com/parent-resource-type": parent, "tailscale.com/parent-resource": name,
+            }},
+        }]
+        assert rule["ports"] == [{"protocol": "TCP", "port": port}]
+        assert service["kind"] == "Service" and service["metadata"]["name"] == name
+        assert service["spec"]["selector"] == labels and not service["spec"].get("externalIPs")
+        assert service["spec"]["ports"] == [{"name": target, "protocol": "TCP", "port": port, "targetPort": target}]
+        assert container["ports"] == [{"name": target, "containerPort": port, "protocol": "TCP"}]
+    assert web["spec"]["type"] == "ClusterIP" and not web["metadata"].get("annotations")
+    assert ingress["kind"] == "Ingress" and ingress["metadata"]["name"] == "t3-agent"
+    assert "tailscale.com/funnel" not in ingress["metadata"].get("annotations", {})
+    assert ingress["spec"] == {
+        "ingressClassName": "tailscale", "tls": [{"hosts": ["t3-agent"]}],
+        "defaultBackend": {"service": {"name": "t3-agent", "port": {"number": 3773}}},
+    }
+    assert vnc["spec"]["type"] == "LoadBalancer" and vnc["spec"]["loadBalancerClass"] == "tailscale"
+    assert vnc["spec"]["allocateLoadBalancerNodePorts"] is False
+    assert vnc["metadata"]["annotations"] == {"tailscale.com/hostname": "t3-agent-vnc"}
+
+
+check_agent_seccomp(sys.argv[10])
+check_agent(sys.argv[11], sys.argv[12])

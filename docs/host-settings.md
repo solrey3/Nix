@@ -66,6 +66,9 @@ Other configurable settings:
 - `piRoam.sshHosts`: short MagicDNS names allowed for SSH from Roam. Defaults
   to `[]`; `kilo` lists the approved machines. The dedicated Tailscale egress
   proxy only maps TCP 22. [SSH authentication is separate](pi-roam.md#ssh).
+- `t3Agent.enable`: deploy the [T3 Agent workspace](t3-agent.md) on `kilo`
+  only. The local image, kubelet seccomp profile and VNC Secret must exist
+  before the first pod starts. The home volume cannot follow `workloadSelector`.
 - `serviceURLs`: `jellyfin`, `sabnzbd`, and `pihole` dashboard links,
   defaulting to `https://SERVICE.<tailnetDomain>` (Pi-hole includes `/admin/`).
   These override links, not proxy hostname configuration. See

@@ -34,10 +34,12 @@ let
     modules = [{
       custom.k3sCluster.endpointHost = "control.example";
       custom.k3sCluster.piRoam.sshHosts = pkgs.lib.mkForce [ ];
+      custom.k3sCluster.t3Agent.enable = pkgs.lib.mkForce false;
     }];
   };
   kilo = self.nixosConfigurations.kilo.config;
   roamImage = kilo.system.build.piRoamImage;
+  agentProfile = kilo.system.build.t3AgentSeccomp;
   cfg = alternate.config;
   workstationCfg = workstation.config;
   lib = pkgs.lib;
@@ -76,6 +78,23 @@ assert lib.all
   !self.nixosConfigurations.${host}.config.programs.sway.enable
   )
   (builtins.attrNames self.nixosConfigurations);
+assert kilo.virtualisation.podman.enable && !kilo.virtualisation.podman.dns.openFirewall;
+assert !kilo.systemd.sockets.podman.enable && !kilo.systemd.user.sockets.podman.enable;
+assert kilo.security.allowUserNamespaces && kilo.users.users.${kilo.custom.fleet.primaryUser}.autoSubUidGidRange;
+assert kilo.boot.kernel.sysctl."fs.inotify.max_user_watches" >= 524288;
+assert kilo.boot.kernel.sysctl."fs.inotify.max_user_instances" >= 1024;
+assert kilo.boot.kernel.sysctl."vm.max_map_count" >= 1048576;
+assert builtins.elem "L+ /var/lib/kubelet/seccomp/t3-agent.json - - - - ${agentProfile}" kilo.systemd.tmpfiles.rules;
+assert lib.all
+  (host:
+  let node = self.nixosConfigurations.${host}.config;
+  in !node.virtualisation.podman.enable && !(node.system.build ? t3AgentSeccomp)
+    && !(node.services.k3s.manifests ? t3-agent)
+  )
+  [ "lima" "mike" ];
+assert !(endpointOnly.config.services.k3s.manifests ? t3-agent);
+# A different media selector must not move the local image or the home PVC.
+assert cfg.services.k3s.manifests.t3-agent.source == kilo.services.k3s.manifests.t3-agent.source;
 assert builtins.elem roamImage kilo.services.k3s.images;
 assert !(self.nixosConfigurations.lima.config.services.k3s.manifests ? pi-roam);
 assert !(endpointOnly.config.services.k3s.manifests ? pi-roam-ssh);
@@ -99,7 +118,7 @@ assert !(lib.hasInfix "timeout = 1800"
   self.nixosConfigurations.bravo.config.home-manager.users.budchris.xdg.configFile."hypr/hypridle.conf".text);
 assert lib.hasInfix "id -u" self.nixosConfigurations.alpha.config.systemd.services.mpd-audio-runtime.script;
 assert !(lib.hasInfix "/run/user/1000" self.nixosConfigurations.alpha.config.systemd.services.mpd-audio-runtime.script);
-pkgs.runCommand "fleet-config-tests" { nativeBuildInputs = [ python ]; } ''
+pkgs.runCommand "fleet-config-tests" { nativeBuildInputs = [ python pkgs.jq ]; } ''
   python ${./check_fleet.py} \
     ${self.nixosConfigurations.kilo.config.services.k3s.manifests.homelab.source} \
     ${cfg.services.k3s.manifests.homelab.source} \
@@ -109,7 +128,11 @@ pkgs.runCommand "fleet-config-tests" { nativeBuildInputs = [ python ]; } ''
     ${cfg.services.k3s.manifests.pi-roam.source} \
     ${roamImage.imageName}:${roamImage.imageTag} \
     ${kilo.services.k3s.manifests.pi-roam-ssh.source} \
-    ${cfg.services.k3s.manifests.pi-roam-ssh.source}
+    ${cfg.services.k3s.manifests.pi-roam-ssh.source} \
+    ${agentProfile} \
+    ${kilo.services.k3s.manifests.t3-agent.source} \
+    ${../kubernetes/t3-agent/image.txt}
+  python ${./check_t3_agent_pair.py} ${../scripts/t3-agent-pair}
   cp ${../reorganize_tv_for_jellyfin.py} reorganize_tv_for_jellyfin.py
   mkdir tests
   cp ${./test_tv_root.py} tests/test_tv_root.py
