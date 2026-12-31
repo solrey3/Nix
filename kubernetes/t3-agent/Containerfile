@@ -1,0 +1,90 @@
+# Ubuntu 26.04 (Resolute), linux/amd64. Build on kilo, never on a cluster node as root.
+FROM docker.io/library/ubuntu@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c
+
+# Ubuntu signs its apt indexes, but the minimal image has no CA bundle yet.
+# Switch all sources to HTTPS for the eventual pod's restricted egress policy.
+RUN set -eu; \
+    apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=3 update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl; \
+    sed -i 's|^URIs: http://|URIs: https://|' /etc/apt/sources.list.d/ubuntu.sources; \
+    rm -rf /var/lib/apt/lists/*
+
+# Adapted from pingdotgg/t3os d40d76f packages.sh. No kernel, Wi-Fi, mDNS or
+# systemd services. Use Xvfb + x11vnc rather than running an Xvnc daemon.
+RUN set -eu; \
+    apt-get -o APT::Update::Error-Mode=any -o Acquire::Retries=3 update; \
+    DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+      sudo tini bash-completion less vim-tiny procps lsof iproute2 openssh-client rsync \
+      git gh git-lfs git-delta lazygit tig wget jq ripgrep fd-find tmux btop \
+      build-essential python3 python3-venv python3-pip python-is-python3 python3-pil \
+      unzip zip xz-utils zstd bc file bsdextrautils dnsutils time hyperfine imagemagick \
+      sqlite3 golang-go ffmpeg just cloc tokei cargo rustc libsecret-1-dev pkg-config \
+      xvfb xauth x11vnc openbox tint2 feh xterm xdotool x11-utils x11-xserver-utils \
+      dbus-x11 at-spi2-core python3-pyatspi mesa-utils vulkan-tools \
+      fontconfig fonts-noto-core fonts-noto-mono fonts-liberation2 fonts-dejavu-core \
+      fonts-dejavu-mono fonts-liberation fonts-noto-color-emoji fonts-unifont \
+      xfonts-cyrillic xfonts-scalable fonts-ipafont-gothic fonts-wqy-zenhei \
+      fonts-tlwg-loma-otf fonts-freefont-ttf libcurl4t64 libgtk-3-0t64 libvulkan1 \
+      xdg-utils libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 \
+      libcairo2 libcups2t64 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0t64 libnspr4 \
+      libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 \
+      libxfixes3 libxkbcommon0 libxrandr2 libfontconfig1 libfreetype6 libexpat1; \
+    ln -s /usr/bin/fdfind /usr/local/bin/fd; \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+
+# The image is updated by rebuilding, not by adding a third-party apt source.
+RUN set -eu; \
+    curl -fsSL --retry 3 -o /tmp/chrome.deb https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.112-1_amd64.deb; \
+    echo '41145cd1d7b45a1e6138cb5dd57af3ceadd500693c011638c9befc8be8cede84  /tmp/chrome.deb' | sha256sum -c -; \
+    printf 'repo_add_once="false"\nrepo_reenable_on_distupgrade="false"\n' > /etc/default/google-chrome; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/chrome.deb; \
+    rm -f /tmp/chrome.deb /etc/apt/sources.list.d/google-chrome* /etc/cron.daily/google-chrome; \
+    google-chrome-stable --version
+
+RUN set -eu; \
+    curl -fsSL --retry 3 -o /tmp/node.tar.xz https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz; \
+    echo 'e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17  /tmp/node.tar.xz' | sha256sum -c -; \
+    tar -xJf /tmp/node.tar.xz -C /usr/local --no-same-owner --strip-components=1; \
+    curl -fsSL --retry 3 -o /tmp/uv.tar.gz https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-unknown-linux-gnu.tar.gz; \
+    echo '5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9  /tmp/uv.tar.gz' | sha256sum -c -; \
+    tar -xzf /tmp/uv.tar.gz -C /usr/local/bin --no-same-owner --strip-components=1; \
+    rm /tmp/node.tar.xz /tmp/uv.tar.gz
+
+COPY package.json package-lock.json /opt/t3-agent/
+ENV NODE_PATH=/opt/t3-agent/node_modules
+RUN set -eu; \
+    npm ci --prefix /opt/t3-agent --no-audit --no-fund --ignore-scripts; \
+    ln -s "$NODE_PATH/.bin/playwright" /usr/local/bin/playwright; \
+    ln -s "$NODE_PATH/.bin/pnpm" /usr/local/bin/pnpm; \
+    rm -rf /root/.npm
+
+# Reuse the base image's UID/GID so a volume at /home/agent can hide the
+# entire home without hiding any installed tools or the sudo configuration.
+RUN set -eu; \
+    usermod -l agent -d /home/agent -m -c Agent -G '' ubuntu; \
+    groupmod -n agent ubuntu; \
+    test "$(id -u agent):$(id -g agent)" = 1000:1000; \
+    echo 'agent ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/agent; \
+    chmod 0440 /etc/sudoers.d/agent; \
+    visudo -c
+
+USER 1000:1000
+WORKDIR /home/agent
+ENV HOME=/home/agent USER=agent SHELL=/bin/bash LANG=C.UTF-8 \
+    NPM_CONFIG_PREFIX=/home/agent/.local CHROME_USER_DATA_DIR=/tmp/t3-agent-chrome \
+    PATH=/home/agent/.local/bin:/home/agent/.cargo/bin:/home/agent/go/bin:${PATH}
+
+# Run setup as the unprivileged user, never change the host's AppArmor policy.
+# Download and remove the temporary CLI in one layer. The server belongs on
+# the future volume, not in the image. Setup can exit 0 even if it needs root.
+RUN set -eu; \
+    tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; cd "$tmp"; \
+    curl -fsSL --retry 3 -o t3.tar.gz https://github.com/pingdotgg/t3code/releases/download/v0.1.18/t3-0.1.18-linux-x64.tar.gz; \
+    echo 'f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2  t3.tar.gz' | sha256sum -c -; \
+    tar -xzf t3.tar.gz --strip-components=1; \
+    HOME="$tmp" ./t3 browser setup --base-dir "$tmp/data" > setup.log; \
+    cat setup.log; \
+    grep -Fq "Chrome's sandbox is allowed here" setup.log
+
+ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
+CMD ["/bin/bash"]
