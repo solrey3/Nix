@@ -1,0 +1,56 @@
+# Protect the operator's proxy before creating routes to any machines.
+# With operator 1.104.2, kube-proxy translates each Service's TCP 22 to
+# a port in [10000, 11000) on this dedicated ProxyGroup before filtering.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pi-roam-ssh
+  namespace: tailscale
+spec:
+  podSelector:
+    matchLabels:
+      tailscale.com/managed: "true"
+      tailscale.com/parent-resource-type: proxygroup
+      tailscale.com/parent-resource: pi-roam-ssh
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: pi-roam
+          podSelector:
+            matchLabels: {app: pi-roam}
+      ports:
+        - {protocol: TCP, port: 10000, endPort: 10999}
+---
+# Additive to pi-roam-isolation. No direct LAN, public or tailnet SSH.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pi-roam-ssh
+  namespace: pi-roam
+spec:
+  podSelector:
+    matchLabels: {app: pi-roam}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/managed: "true"
+              tailscale.com/parent-resource-type: proxygroup
+              tailscale.com/parent-resource: pi-roam-ssh
+      ports:
+        - {protocol: TCP, port: 10000, endPort: 10999}
+---
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyGroup
+metadata:
+  name: pi-roam-ssh
+spec:
+  type: egress
+  replicas: 1
+  tags: ["tag:k8s"]

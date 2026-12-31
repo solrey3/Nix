@@ -58,8 +58,14 @@ ensure that the certificate names cover the join URL.
 Other configurable settings:
 
 - `workloadSelector`: defaults to pinning stateful workloads to `kilo`.
-- `tailnetDomain`: MagicDNS suffix for private HTTPS dashboard links, default
-  `tail32b131.ts.net`. The operator discovers the actual tailnet suffix at runtime.
+- `tailnetDomain`: MagicDNS suffix for dashboard links, Pi Roam's accepted
+  hostname and its SSH targets. Default `tail32b131.ts.net`; match the operator's tailnet.
+- `piRoam.enable`: deploy [Pi Roam](pi-roam.md) on the manifest server with a
+  locally built image. Enabled on `kilo`; pinned to that node independently of
+  `workloadSelector`.
+- `piRoam.sshHosts`: short MagicDNS names allowed for SSH from Roam. Defaults
+  to `[]`; `kilo` lists the approved machines. The dedicated Tailscale egress
+  proxy only maps TCP 22. [SSH authentication is separate](pi-roam.md#ssh).
 - `serviceURLs`: `jellyfin`, `sabnzbd`, and `pihole` dashboard links,
   defaulting to `https://SERVICE.<tailnetDomain>` (Pi-hole includes `/admin/`).
   These override links, not proxy hostname configuration. See

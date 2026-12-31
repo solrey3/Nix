@@ -7,13 +7,15 @@ let
         primaryUser = "testuser";
         headless = true;
         nas = {
-          host = "nas.example";
+          lanHost = "nas.example";
           exportRoot = "/exports";
           mountRoot = "/srv/media \"test\"";
         };
       };
       custom.k3sCluster = {
         endpointHost = "control.example";
+        tailnetDomain = "test.ts.net";
+        piRoam.sshHosts = pkgs.lib.mkForce [ "test-peer" ];
         workloadSelector = { "homelab/storage" = "media"; };
         mediaUID = 2000;
         mediaGID = 200;
@@ -29,8 +31,13 @@ let
     }];
   };
   endpointOnly = self.nixosConfigurations.kilo.extendModules {
-    modules = [{ custom.k3sCluster.endpointHost = "control.example"; }];
+    modules = [{
+      custom.k3sCluster.endpointHost = "control.example";
+      custom.k3sCluster.piRoam.sshHosts = pkgs.lib.mkForce [ ];
+    }];
   };
+  kilo = self.nixosConfigurations.kilo.config;
+  roamImage = kilo.system.build.piRoamImage;
   cfg = alternate.config;
   workstationCfg = workstation.config;
   lib = pkgs.lib;
@@ -48,21 +55,30 @@ let
   };
   python = pkgs.python3.withPackages (ps: [ ps.pyyaml ]);
 in
-assert lib.all (host:
+assert lib.all
+  (host:
   let config = self.nixosConfigurations.${host}.config;
   in config.services.displayManager.defaultSession == desktopDefaults.${host}
     && (if desktopDefaults.${host} == "none+i3"
-        then config.services.xserver.windowManager.i3.enable
-        else if desktopDefaults.${host} == "hyprland"
-        then config.programs.hyprland.enable
-        else config.services.desktopManager.plasma6.enable)
-) (builtins.attrNames desktopDefaults);
-assert lib.all (host:
+  then config.services.xserver.windowManager.i3.enable
+  else if desktopDefaults.${host} == "hyprland"
+  then config.programs.hyprland.enable
+  else config.services.desktopManager.plasma6.enable)
+  )
+  (builtins.attrNames desktopDefaults);
+assert lib.all
+  (host:
   self.nixosConfigurations.${host}.config.services.desktopManager.plasma6.enable == (host == "india")
-) (builtins.attrNames self.nixosConfigurations);
-assert lib.all (host:
+  )
+  (builtins.attrNames self.nixosConfigurations);
+assert lib.all
+  (host:
   !self.nixosConfigurations.${host}.config.programs.sway.enable
-) (builtins.attrNames self.nixosConfigurations);
+  )
+  (builtins.attrNames self.nixosConfigurations);
+assert builtins.elem roamImage kilo.services.k3s.images;
+assert !(self.nixosConfigurations.lima.config.services.k3s.manifests ? pi-roam);
+assert !(endpointOnly.config.services.k3s.manifests ? pi-roam-ssh);
 assert cfg.services.k3s.serverAddr == ""; # Bootstrap does not join itself.
 assert endpointOnly.config.custom.k3sCluster.workloadSelector == { "kubernetes.io/hostname" = "kilo"; };
 assert builtins.elem "--tls-san=control.example" cfg.services.k3s.extraFlags;
@@ -88,7 +104,12 @@ pkgs.runCommand "fleet-config-tests" { nativeBuildInputs = [ python ]; } ''
     ${self.nixosConfigurations.kilo.config.services.k3s.manifests.homelab.source} \
     ${cfg.services.k3s.manifests.homelab.source} \
     ${cfg.services.k3s.manifests.tailnet-web.source} \
-    ${cfg.services.k3s.manifests.tailscale-operator.source}
+    ${cfg.services.k3s.manifests.tailscale-operator.source} \
+    ${kilo.services.k3s.manifests.pi-roam.source} \
+    ${cfg.services.k3s.manifests.pi-roam.source} \
+    ${roamImage.imageName}:${roamImage.imageTag} \
+    ${kilo.services.k3s.manifests.pi-roam-ssh.source} \
+    ${cfg.services.k3s.manifests.pi-roam-ssh.source}
   cp ${../reorganize_tv_for_jellyfin.py} reorganize_tv_for_jellyfin.py
   mkdir tests
   cp ${./test_tv_root.py} tests/test_tv_root.py

@@ -5,6 +5,7 @@ Desired endpoints (Tailscale connected, subject to tailnet access policy):
 - https://jellyfin.tail32b131.ts.net
 - https://sabnzbd.tail32b131.ts.net
 - https://pihole.tail32b131.ts.net/admin/
+- https://pi-roam.tail32b131.ts.net/ ([separate manifest and owner sign-in](pi-roam.md))
 
 The Tailscale Kubernetes operator provisions one standalone ingress proxy per
 application and manages HTTPS certificates. No Funnel is enabled. TLS terminates
