@@ -80,6 +80,8 @@ in
 
     piAgent.enable = lib.mkEnableOption "the opt-in Pi Durable Telegram workload (requires a published digest and provisioned credentials)";
 
+    t3Agent.enable = lib.mkEnableOption "the T3 Agent workspace with private Tailscale HTTPS and VNC (requires kilo's local image, seccomp profile and VNC Secret)";
+
     piRoam.enable = lib.mkEnableOption "the standalone Pi Roam server with private Tailscale HTTPS";
 
     piRoam.sshHosts = lib.mkOption {
@@ -97,6 +99,11 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [{
+      assertion = !cfg.t3Agent.enable || (cfg.deployWorkloads && hostname == "kilo" && config.system.build ? t3AgentSeccomp);
+      message = "T3 Agent requires the kilo deployment host and its browser seccomp profile.";
+    }];
+
     # Do not let NetworkManager interfere with interfaces managed by flannel.
     networking.networkmanager.unmanaged = [
       "interface-name:cni*"
@@ -200,6 +207,8 @@ in
               (builtins.readFile ../../kubernetes/pi-roam/ssh-service.yaml.in))
             cfg.piRoam.sshHosts
         );
+      } // lib.optionalAttrs cfg.t3Agent.enable {
+        t3-agent.source = import ../../kubernetes/t3-agent/manifest.nix { inherit lib pkgs; };
       } // lib.optionalAttrs cfg.piAgent.enable {
         pi-agent.source = ../../kubernetes/pi-agent/manifests.yaml;
         pi-agent-rbac.source = ../../kubernetes/pi-agent/rbac.yaml;

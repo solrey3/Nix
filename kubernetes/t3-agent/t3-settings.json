@@ -1,0 +1,16 @@
+{
+  "keepAwakeWhileAgentsWork": false,
+  "providerInstances": {
+    "pi": {"driver": "pi", "enabled": true},
+    "hermes": {
+      "driver": "acpRegistry",
+      "displayName": "Hermes",
+      "enabled": true,
+      "config": {
+        "source": "local",
+        "commandPath": "/home/agent/.local/bin/hermes",
+        "commandArgs": ["acp"]
+      }
+    }
+  }
+}

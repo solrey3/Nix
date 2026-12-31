@@ -1,0 +1,287 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: t3-agent
+  labels:
+    # Only the workspace needs setuid sudo. Container root is remapped.
+    pod-security.kubernetes.io/enforce: baseline
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: t3-agent-isolation
+  namespace: t3-agent
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # Package downloads, providers and Git. No LAN, pod, service or tailnet CIDRs.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.0.0.0/24
+              - 192.0.2.0/24
+              - 192.168.0.0/16
+              - 198.18.0.0/15
+              - 198.51.100.0/24
+              - 203.0.113.0/24
+              - 224.0.0.0/4
+              - 240.0.0.0/4
+      ports:
+        - {protocol: TCP, port: 443}
+        - {protocol: TCP, port: 22}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: t3-agent-home
+  namespace: t3-agent
+spec:
+  storageClassName: local-path
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 50Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: t3-agent-runtime
+  namespace: t3-agent
+data: @RUNTIME@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: t3-agent
+  namespace: t3-agent
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels: {app: t3-agent}
+  template:
+    metadata:
+      labels: {app: t3-agent}
+      annotations:
+        kubectl.kubernetes.io/default-container: agent
+        checksum/runtime: @CHECKSUM@
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: kilo
+      hostname: t3-agent
+      hostUsers: false
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        # The local-path root starts world-writable. Expose only our private subdirectory.
+        - name: prepare-home
+          image: @IMAGE@
+          imagePullPolicy: Never
+          args:
+            - /bin/sh
+            - -ec
+            - |
+              umask 077
+              test ! -L /volume/home
+              mkdir -p /volume/home
+              chmod 00700 /volume/home
+          securityContext: &restricted
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts:
+            - {name: home, mountPath: /volume}
+        - name: install
+          image: @IMAGE@
+          imagePullPolicy: Never
+          args: [/opt/workspace/install.sh]
+          securityContext: *restricted
+          resources:
+            requests: {cpu: 500m, memory: 1Gi}
+            limits: {cpu: '3', memory: 4Gi}
+          volumeMounts:
+            - &home {name: home, mountPath: /home/agent, subPath: home}
+            - &runtime {name: runtime, mountPath: /opt/workspace, readOnly: true}
+            - &tmp {name: tmp, mountPath: /tmp}
+      containers:
+        - name: agent
+          image: @IMAGE@
+          imagePullPolicy: Never
+          args: [/opt/workspace/agent.sh]
+          env:
+            - &display {name: DISPLAY, value: ':99'}
+            - &auth {name: XAUTHORITY, value: /tmp/.X11-unix/Xauthority}
+            - {name: T3OS_DISPLAY, value: ':99'}
+          securityContext:
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: false
+            capabilities: {drop: [NET_RAW, NET_BIND_SERVICE, MKNOD]}
+            seccompProfile: {type: Localhost, localhostProfile: t3-agent.json}
+          resources:
+            requests: {cpu: 500m, memory: 2Gi}
+            limits: {cpu: '4', memory: 6Gi}
+          ports:
+            - {name: http, containerPort: 3773, protocol: TCP}
+          readinessProbe:
+            initialDelaySeconds: 5
+            exec:
+              command: [curl, -fsS, --max-time, '3', -o, /dev/null, 'http://127.0.0.1:3773/']
+            timeoutSeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - *home
+            - *runtime
+            - *tmp
+            - {name: shm, mountPath: /dev/shm}
+            - {name: x11, mountPath: /tmp/.X11-unix, readOnly: true}
+        - name: screen
+          image: @IMAGE@
+          imagePullPolicy: Never
+          args: [/opt/workspace/screen.sh]
+          workingDir: /tmp
+          env:
+            - *display
+            - *auth
+            - {name: HOME, value: /tmp/screen}
+            - name: POD_IP
+              valueFrom: {fieldRef: {fieldPath: status.podIP}}
+          ports:
+            - {name: vnc, containerPort: 5999, protocol: TCP}
+          securityContext: *restricted
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: '1', memory: 512Mi}
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - |
+                  xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id'
+                  ss -Hln4t 'sport = :5999' | grep -Fq "$POD_IP:5999"
+            timeoutSeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - *runtime
+            - {name: screen-tmp, mountPath: /tmp}
+            - {name: x11, mountPath: /tmp/.X11-unix}
+            - {name: vnc, mountPath: /run/vnc, readOnly: true}
+      volumes:
+        - name: home
+          persistentVolumeClaim: {claimName: t3-agent-home}
+        - name: runtime
+          configMap: {name: t3-agent-runtime, defaultMode: 0555}
+        - name: tmp
+          emptyDir: {sizeLimit: 4Gi}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 1Gi}
+        - name: screen-tmp
+          emptyDir: {sizeLimit: 256Mi}
+        - name: x11
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: vnc
+          secret:
+            secretName: t3-agent-vnc
+            defaultMode: 0440
+            items: [{key: password, path: password}]
+---
+# Add narrow exceptions to the namespace-wide ingress deny. Keep the selectors
+# in each peer together: a namespace alone would trust every Tailscale proxy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: t3-agent-tailnet
+  namespace: t3-agent
+spec:
+  podSelector:
+    matchLabels: {app: t3-agent}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: tailscale}
+          podSelector:
+            matchLabels:
+              tailscale.com/managed: "true"
+              tailscale.com/parent-resource-ns: t3-agent
+              tailscale.com/parent-resource-type: ingress
+              tailscale.com/parent-resource: t3-agent
+      ports: [{protocol: TCP, port: 3773}]
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: tailscale}
+          podSelector:
+            matchLabels:
+              tailscale.com/managed: "true"
+              tailscale.com/parent-resource-ns: t3-agent
+              tailscale.com/parent-resource-type: svc
+              tailscale.com/parent-resource: t3-agent-vnc
+      ports: [{protocol: TCP, port: 5999}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: t3-agent
+  namespace: t3-agent
+spec:
+  type: ClusterIP
+  selector: {app: t3-agent}
+  ports:
+    - {name: http, protocol: TCP, port: 3773, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: t3-agent
+  namespace: t3-agent
+spec:
+  ingressClassName: tailscale
+  tls:
+    - hosts: [t3-agent]
+  defaultBackend:
+    service:
+      name: t3-agent
+      port: {number: 3773}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: t3-agent-vnc
+  namespace: t3-agent
+  annotations:
+    tailscale.com/hostname: t3-agent-vnc
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  allocateLoadBalancerNodePorts: false
+  selector: {app: t3-agent}
+  ports:
+    - {name: vnc, protocol: TCP, port: 5999, targetPort: vnc}
