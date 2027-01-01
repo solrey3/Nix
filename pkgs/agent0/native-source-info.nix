@@ -1,9 +1,9 @@
 # Metadata only. Private application code is never vendored/fetched publicly.
 {
-  revision = "30d4567dbcabeabe62eff9b192d14ae2067d52ec";
-  path = /nix/store/rjb5c4yfr1m0rcwnc0al7sprdh70ikhq-agent0-private-source-30d4567d;
-  name = "agent0-private-source-30d4567d";
-  narHash = "sha256-LAmgcekfgu+k5feHJ3MFdrbBmTA9II3CTfhUVKZHRdM=";
+  revision = "53fa8ee9e4e6a43b756133bf3ac9186c8710499e";
+  path = /nix/store/vnx250jmajckyal28dgsjjbnpmslkx4r-agent0-private-source-53fa8ee9;
+  name = "agent0-private-source-53fa8ee9";
+  narHash = "sha256-y3Rgy0KJfbk/QyHNirMiV7Iu2ZS8VcMJRB+ZjUWxEKs=";
   # Independently staged news fileset. Never substitute this for the controller.
   news = {
     revision = "85298aea11bf2cebf2c1c1a7d2f0dd0b561f5e58";
