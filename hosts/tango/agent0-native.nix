@@ -93,7 +93,10 @@ let
 in {
   # The worker module comes from the private source and is evaluated with the
   # qualified package set, not the fleet's.
+  # The private source includes the existing reminder logic, never a calendar.
   imports = [
+    (source + "/deploy/agent0-collections.nix")
+    (source + "/deploy/health.nix")
     (import (newsSource + "/deploy/news-correspondent.nix") {
       pkgs = agent0Pkgs;
       inherit (artifacts) durableArtifact;
@@ -142,8 +145,12 @@ in {
       { assertion = config.networking.hostName == "tango" && config.services.agent0.enable;
         message = "Native Agent0 promotion is Tango-only and requires the existing bot identity/unit."; }
     ];
-    # Keep the private source NAR in the system closure so boot and rebuilds do
-    # not depend on an ad-hoc GC root.
+    services.agent0Health = { enable = true; telegram = true; };
+    # Local operator tools only. Do not extend the bot or worker PATH.
+    users.users.${config.custom.fleet.primaryUser}.packages = [
+      (import (source + "/deploy/research-tools.nix") { inherit pkgs; })
+    ];
+    # Keep the private source NAR in the system closure for boot and rebuilds.
     system.extraDependencies = [ source ] ++ lib.optional preserved previous
       ++ lib.optional (pins ? news) newsSource;
     # Package-only qualification target; not part of the system toplevel.
