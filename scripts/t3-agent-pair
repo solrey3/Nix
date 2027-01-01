@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Mint on the workspace, not the T3 server running on this machine.
+set -euo pipefail
+
+usage() {
+  echo 'Usage: t3-agent-pair [--token] [--read-only]'
+  echo 'Print a single-use HTTPS link (or just the token) in a private terminal.'
+  echo 'Valid for five minutes. Full workspace access unless --read-only (orchestration:read).'
+}
+
+format='link'
+access=owner
+for arg in "$@"; do
+  case $arg in
+    --token) format=token ;;
+    --read-only) access=read-only ;;
+    --help|-h) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+if [[ ! -t 1 ]]; then
+  echo 'Run in a private terminal; refusing to write a pairing credential to a file or pipe.' >&2
+  exit 1
+fi
+
+# Only the fixed choices above cross the SSH command line. Never send an
+# arbitrary host, token or scope through the remote shell.
+ssh -T -o BatchMode=yes -o ConnectTimeout=10 kilo bash -s -- "$format" "$access" <<'REMOTE'
+set +x
+set -euo pipefail
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+k() { kubectl -n t3-agent "$@"; }
+k rollout status deploy/t3-agent --timeout=45s >/dev/null
+
+if ! domain=$(tailscale status --json | jq -er '
+  select(.BackendState == "Running") | .MagicDNSSuffix | strings
+  | select(test("\\A[a-z0-9-]+\\.ts\\.net\\z"))'); then
+  echo 'Cannot determine the active Tailscale DNS suffix on kilo.' >&2
+  exit 1
+fi
+host="t3-agent.$domain"
+if ! k get ingress t3-agent -o json | jq -e --arg host "$host" '
+  .spec.ingressClassName == "tailscale" and .metadata.annotations["tailscale.com/funnel"] == null
+  and .status.loadBalancer.ingress[0].hostname == $host' >/dev/null; then
+  echo "Expected a private Tailscale Ingress at $host; no link created." >&2
+  exit 1
+fi
+
+scope=()
+if [[ $2 == read-only ]]; then scope=(--scope orchestration:read); fi
+# Don't echo raw CLI output, even on errors. A pairing credential belongs
+# in the URL fragment, never in a query string sent to the proxy.
+if ! result=$(k exec deploy/t3-agent -c agent -- t3 auth pairing create \
+    --base-url "https://$host" --ttl 5m --label "t3-agent-pair ($2)" "${scope[@]}" --json 2>/dev/null |
+  jq -esr --arg host "$host" --arg format "$1" --arg access "$2" '
+    select(length == 1) | .[0]
+    | select(.credential | strings | test("\\A[A-Za-z0-9._~-]+\\z"))
+    | select(.pairUrl == ("https://" + $host + "/pair#token=" + .credential))
+    | select($access != "read-only" or .scopes == ["orchestration:read"])
+    | if $format == "token" then .credential else .pairUrl end' 2>/dev/null); then
+  echo 'Could not create and verify the pairing credential; no credential displayed.' >&2
+  exit 1
+fi
+printf '%s\n' "$result"
+REMOTE

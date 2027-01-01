@@ -1,0 +1,8 @@
+{
+  "name": "t3-agent-tools",
+  "private": true,
+  "dependencies": {
+    "playwright": "1.66.1",
+    "pnpm": "10.34.10"
+  }
+}

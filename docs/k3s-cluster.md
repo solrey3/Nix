@@ -117,6 +117,17 @@ Point the router's LAN DNS setting at kilo's reserved address only after Pi-hole
 Use the private owner-link command in that guide to sign in. This is a separate
 workspace with its own local-path volume, not the Telegram agent or a host shell.
 
+## T3 Agent
+
+`kilo` runs the [T3 Agent workspace](t3-agent.md) with a separate local-path
+home and sandboxed Chrome. Use <https://t3-agent.tail32b131.ts.net/> for T3
+Code and `t3-agent-vnc.tail32b131.ts.net:5999` for VNC. Each has a dedicated
+Tailscale proxy and separate authentication. From a private terminal on
+`tango`, use [`scripts/t3-agent-pair`](../scripts/t3-agent-pair) to
+[pair a client](t3-agent.md#pair-privately). A full session can use sudo
+inside the agent container. [Back up the home](t3-agent.md#backup-and-recovery)
+before maintenance.
+
 ## Storage and availability notes
 
 The bundled workloads are a useful initial deployment, not fully HA storage. Their PVCs use k3s's local-path provisioner. Jellyfin, Navidrome, and Pi-hole are pinned to `kilo`; SABnzbd becomes tied to the node where its local-path volume is provisioned. Back up the application volumes under `/var/lib/rancher/k3s/storage` and the media source independently.

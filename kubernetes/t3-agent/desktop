@@ -1,0 +1,5 @@
+#!/bin/sh
+# Some MCP clients filter their environment. Always use the pod's shared X display.
+export DISPLAY=:99 T3OS_DISPLAY=:99 XAUTHORITY=/tmp/.X11-unix/Xauthority
+export CHROME_USER_DATA_DIR=/tmp/t3-agent-chrome
+exec /usr/bin/python3 -I /home/agent/.local/share/t3-agent/desktop_mcp.py
